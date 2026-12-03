@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Item search. No body, so no schema or validator; the controller builds its own ApiRequest -->
+    <route>
+        <method>GET</method>
+        <path>/items</path>
+        <controller>ItemController</controller>
+    </route>
+
+    <!-- Items of the caller: only CUSTOMER, checked from the user headers before anything else -->
+    <route>
+        <method>GET</method>
+        <path>/items/mine</path>
+        <roles>CUSTOMER</roles>
+        <controller>ItemController</controller>
+    </route>
+
+    <!-- Item creation: schema checks the structure, the void validator the values (field errors) -->
+    <route>
+        <method>POST</method>
+        <path>/items</path>
+        <schema>schemas/flow/item.json</schema>
+        <validator>com.fooddelivery.apiflow.testapp.flow.ItemValidator.validateCreate</validator>
+        <controller>ItemController</controller>
+    </route>
+
+    <!-- One item: the boolean validator rejects a non-positive ID; variable itemId here, id in the controller -->
+    <route>
+        <method>GET</method>
+        <path>/items/{itemId}</path>
+        <validator>com.fooddelivery.apiflow.testapp.flow.ItemValidator.checkItem</validator>
+        <controller>ItemController</controller>
+    </route>
+
+    <!-- Item update. No schema or validator; the controller reads the body through its own ApiRequest -->
+    <route>
+        <method>PUT</method>
+        <path>/items/{itemId}</path>
+        <controller>ItemController</controller>
+    </route>
+
+    <!-- Item deletion. The validator fails with an unexpected exception -->
+    <route>
+        <method>DELETE</method>
+        <path>/items/{itemId}</path>
+        <validator>com.fooddelivery.apiflow.testapp.flow.ItemValidator.explode</validator>
+        <controller>ItemController</controller>
+    </route>
+</routes>

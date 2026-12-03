@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fooddelivery</groupId>
+        <artifactId>food-delivery-libs</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+<!--        <version>1.0.0</version>-->
+    </parent>
+
+    <artifactId>common-dto-lib</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Food Delivery :: Common DTO Library</name>
+    <description>Plain Java models shared by every service: API response format (ApiResponse, ApiStatus, FieldErrorDetail, PageMeta), shared enums and DTOs exchanged between services</description>
+
+    <dependencies>
+        <!-- Jackson annotations of ApiResponse, the only dependency: works with Spring MVC, WebFlux, Jackson 2 or 3 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+
+        <!-- Tests: JUnit 5, AssertJ, jackson-databind to check the JSON of ApiResponse -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

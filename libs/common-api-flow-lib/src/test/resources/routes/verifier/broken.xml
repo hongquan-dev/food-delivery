@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Handled by OrderController, not by the controller named here -->
+    <route>
+        <method>GET</method>
+        <path>/orders</path>
+        <controller>OtherController</controller>
+    </route>
+
+    <!-- No controller class has this name -->
+    <route>
+        <method>POST</method>
+        <path>/orders</path>
+        <controller>MissingController</controller>
+    </route>
+
+    <!-- IdleController exists but maps nothing -->
+    <route>
+        <method>GET</method>
+        <path>/orders/{id}</path>
+        <controller>IdleController</controller>
+    </route>
+
+    <!-- No controller method handles DELETE /orders -->
+    <route>
+        <method>DELETE</method>
+        <path>/orders</path>
+    </route>
+
+    <!-- Validator without a class name -->
+    <route>
+        <method>GET</method>
+        <path>/checks/a</path>
+        <validator>validate</validator>
+    </route>
+
+    <!-- Validator class that does not exist -->
+    <route>
+        <method>GET</method>
+        <path>/checks/b</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.NoSuchValidator.validate</validator>
+    </route>
+
+    <!-- Validator class that is not a bean -->
+    <route>
+        <method>GET</method>
+        <path>/checks/c</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.NotABeanValidator.validate</validator>
+    </route>
+
+    <!-- Validator class registered as two beans -->
+    <route>
+        <method>GET</method>
+        <path>/checks/d</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.DuplicateValidator.validate</validator>
+    </route>
+
+    <!-- Validator method that does not exist -->
+    <route>
+        <method>GET</method>
+        <path>/checks/e</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.missing</validator>
+    </route>
+
+    <!-- Validator method returning neither void nor boolean -->
+    <route>
+        <method>GET</method>
+        <path>/checks/f</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.wrongReturn</validator>
+    </route>
+
+    <!-- Validator method that does not take an ApiRequest -->
+    <route>
+        <method>GET</method>
+        <path>/checks/g</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.wrongParam</validator>
+    </route>
+
+    <!-- Validator without a method name -->
+    <route>
+        <method>GET</method>
+        <path>/checks/h</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.</validator>
+    </route>
+</routes>

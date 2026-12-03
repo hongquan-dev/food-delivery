@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Exact path without schema, validator or controller -->
+    <route>
+        <method>GET</method>
+        <path>/items</path>
+    </route>
+
+    <!-- Lower-case method and padded values, trimmed and upper-cased on load; every optional tag filled in -->
+    <route>
+        <method> post </method>
+        <path> /items </path>
+        <schema> schemas/flow/item.json </schema>
+        <validator> com.example.ItemValidator.validateCreate </validator>
+        <controller> ItemController </controller>
+    </route>
+
+    <!-- Exact path that must win over the /items/{id} pattern -->
+    <route>
+        <method>GET</method>
+        <path>/items/new</path>
+    </route>
+
+    <!-- Pattern with one variable -->
+    <route>
+        <method>GET</method>
+        <path>/items/{id}</path>
+    </route>
+
+    <!-- Pattern with two variables -->
+    <route>
+        <method>GET</method>
+        <path>/items/{id}/reviews/{reviewId}</path>
+    </route>
+
+    <!-- Wildcard pattern, less specific than every other GET pattern -->
+    <route>
+        <method>GET</method>
+        <path>/files/**</path>
+    </route>
+
+    <!-- Empty optional tags mean "none" -->
+    <route>
+        <method>PUT</method>
+        <path>/items/{id}</path>
+        <schema></schema>
+        <validator>  </validator>
+        <controller></controller>
+    </route>
+
+    <!-- Limited to two roles, padded and repeated; has a schema to check that roles are checked first -->
+    <route>
+        <method>PATCH</method>
+        <path>/items/{id}</path>
+        <roles> RESTAURANT_OWNER , ADMIN,ADMIN </roles>
+        <schema>schemas/flow/item.json</schema>
+    </route>
+</routes>

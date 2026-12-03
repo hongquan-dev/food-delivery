@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Aggregator only: builds libs and backend in one run (mvn clean install from this folder).
+         Not a parent: libs and backend keep their own pom.xml and still build on their own.
+         Maven orders the build by dependency, so libs is built before backend uses it. -->
+    <groupId>com.fooddelivery</groupId>
+    <artifactId>food-delivery</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>food-delivery</name>
+
+    <modules>
+        <module>libs</module>
+        <module>backend</module>
+    </modules>
+</project>

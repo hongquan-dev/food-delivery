@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Catch-all declared first, so the lookup must sort by specificity rather than keep the file order -->
+    <route>
+        <method>GET</method>
+        <path>/files/**</path>
+    </route>
+
+    <!-- More specific than /files/** for a single segment -->
+    <route>
+        <method>GET</method>
+        <path>/files/{id}</path>
+    </route>
+</routes>

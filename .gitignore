@@ -1,0 +1,66 @@
+# Common rules for the whole project (libs, backend, frontend).
+# Stack-specific rules (Maven, Node) live in the .gitignore of each folder.
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- IDEs and editors ---
+# IntelliJ is opened on backend/ or libs/, never on this folder: a .idea here is an accident
+/.idea/
+# IntelliJ: .idea is shared (JDK, encodings, VCS, code style, inspections); personal files are not
+**/.idea/workspace.xml
+**/.idea/tasks.xml
+**/.idea/usage.statistics.xml
+**/.idea/shelf/
+**/.idea/dictionaries/
+**/.idea/httpRequests/
+**/.idea/dataSources/
+**/.idea/dataSources.ids
+**/.idea/dataSources.local.xml
+**/.idea/sqlDataSources.xml
+**/.idea/dynamic.xml
+**/.idea/dbnavigator.xml
+**/.idea/queries/
+**/.idea/claudeCodeEditorTabs.xml
+**/.idea/copilot*
+# IntelliJ: recreated from the pom.xml files by the Maven import on every machine
+**/.idea/compiler.xml
+**/.idea/jarRepositories.xml
+**/.idea/modules.xml
+**/.idea/modules/
+**/.idea/libraries/
+**/.idea/artifacts/
+*.iml
+*.iws
+*.ipr
+# Eclipse / VS Code Java
+.classpath
+.project
+.settings/
+.factorypath
+# VS Code: only the shared extension list and settings are committed
+**/.vscode/*
+!**/.vscode/extensions.json
+!**/.vscode/settings.json
+*.sw?
+*~
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Secrets: keys and certificates never go into git ---
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# --- Claude Code: personal settings and notes ---
+**/.claude/settings.local.json
+CLAUDE.local.md
+
+# --- Build output of the root aggregator pom.xml ---
+/target/

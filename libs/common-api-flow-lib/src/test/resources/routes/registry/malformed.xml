@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Not well-formed XML: the <route> element is never closed -->
+<routes>
+    <route>
+        <method>GET</method>
+        <path>/items</path>
+</routes>

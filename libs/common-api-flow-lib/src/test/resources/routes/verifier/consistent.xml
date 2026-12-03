@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Controller given by its simple name -->
+    <route>
+        <method>GET</method>
+        <path>/orders</path>
+        <controller>OrderController</controller>
+    </route>
+
+    <!-- HEAD is served by the GET mapping of /orders -->
+    <route>
+        <method>HEAD</method>
+        <path>/orders</path>
+        <controller>OrderController</controller>
+    </route>
+
+    <!-- Controller given by its full name; void validator -->
+    <route>
+        <method>POST</method>
+        <path>/orders</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.validateCreate</validator>
+        <controller>com.fooddelivery.apiflow.testapp.verifier.OrderController</controller>
+    </route>
+
+    <!-- Variable named {id} here and {orderId} in the controller; boolean validator -->
+    <route>
+        <method>GET</method>
+        <path>/orders/{id}</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.check</validator>
+    </route>
+
+    <!-- Boolean (boxed) validator -->
+    <route>
+        <method>GET</method>
+        <path>/other</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.OrderValidator.checkBoxed</validator>
+        <controller>OtherController</controller>
+    </route>
+
+    <!-- Covers the any-method mapping of /any -->
+    <route>
+        <method>POST</method>
+        <path>/any</path>
+    </route>
+</routes>

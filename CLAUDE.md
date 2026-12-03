@@ -1,0 +1,38 @@
+# food-delivery
+
+Ba dự án trong một thư mục: `libs/` (thư viện Maven dùng chung), `backend/` (microservice Spring Boot + gateway),
+`frontend/` (React + Vite). Tổng quan và cách chạy xem [README.md](README.md).
+
+## Quy tắc của từng phần nằm trong thư mục của phần đó
+
+Trước khi sửa code ở phần nào, đọc và theo `CLAUDE.md` của phần đó:
+
+- [libs/CLAUDE.md](libs/CLAUDE.md): quy ước code, test, comment của thư viện; `ARCHITECTURE.md` phải khớp code.
+- [backend/CLAUDE.md](backend/CLAUDE.md): luồng xử lý một API, gRPC, test; `ARCHITECTURE.md` phải khớp code.
+- [frontend/CLAUDE.md](frontend/CLAUDE.md): giao diện bắt buộc theo `docs/design/ui-guide.md`, lệnh kiểm tra.
+
+File này chỉ ghi những gì liên quan tới nhiều phần cùng lúc; không chép lại quy tắc của từng phần vào đây.
+
+## Build
+
+- `pom.xml` ở gốc chỉ gom hai module `libs` và `backend` (aggregator, không phải parent). Không thêm dependency hay
+  cấu hình build vào đây; cấu hình thuộc về pom của `libs` hoặc `backend`.
+- Lệnh ở gốc: `./mvnw clean install` (build và test libs rồi backend), `./mvnw test -pl backend/<module>`,
+  `./mvnw spring-boot:run -pl backend/<module>`.
+- Frontend không nằm trong Maven: `cd frontend` rồi dùng `npm`.
+- IntelliJ luôn được mở riêng ở `backend/` hoặc `libs/`, không mở ở gốc. Cấu hình IDE dùng chung đặt trong
+  `backend/.idea`, `libs/.idea`, run configuration trong `backend/.run/`; không tạo `.idea` hay `.run` ở gốc.
+
+## Thay đổi chạm nhiều phần
+
+- **Sửa `libs`:** backend lấy lib qua `~/.m2` (version `food-delivery-libs.version` trong `backend/pom.xml`). Sau khi
+  sửa, build từ gốc (`./mvnw clean install`) để chắc backend vẫn build và pass test. Lib không được publish lên
+  repository nào; nguồn duy nhất là thư mục `libs`.
+- **Đổi API của backend mà frontend đang gọi** (path, body, mã lỗi, cookie): cập nhật phía frontend trong cùng việc.
+  Type của frontend sinh bằng Orval từ OpenAPI của service đang chạy (`npm run api:gen`, xem `frontend/orval.config.ts`).
+- Đường dẫn giữa các phần viết tương đối theo cấu trúc này (`../libs`, `../backend`, `../frontend`).
+
+## Kiểm tra trước khi báo xong
+
+- Sửa `libs` hoặc `backend`: `./mvnw clean install` ở gốc, tất cả phải pass.
+- Sửa `frontend`: lệnh kiểm tra trong [frontend/CLAUDE.md](frontend/CLAUDE.md).

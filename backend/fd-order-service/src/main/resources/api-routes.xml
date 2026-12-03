@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Health check in plain text, public at the gateway (gateway.auth.public-paths) -->
+    <route>
+        <method>GET</method>
+        <path>/order/health</path>
+        <controller>com.fooddelivery.order.controller.OrderController</controller>
+    </route>
+</routes>

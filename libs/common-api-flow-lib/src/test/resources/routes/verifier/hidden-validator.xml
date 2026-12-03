@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Validator bean whose class is package-private -->
+    <route>
+        <method>GET</method>
+        <path>/checks/hidden</path>
+        <validator>com.fooddelivery.apiflow.testapp.verifier.HiddenValidator.validate</validator>
+    </route>
+</routes>

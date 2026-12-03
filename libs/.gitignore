@@ -1,0 +1,9 @@
+# Maven / Java rules of libs; common rules (OS, IDE, logs, secrets) are in ../.gitignore
+
+# --- Build output ---
+target/
+*.class
+*.jar
+# JVM crash logs
+hs_err_pid*
+replay_pid*

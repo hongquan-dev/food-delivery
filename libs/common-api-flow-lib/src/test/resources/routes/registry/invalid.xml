@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Valid route, kept to check that broken routes do not hide it -->
+    <route>
+        <method>GET</method>
+        <path>/ok</path>
+    </route>
+
+    <!-- Unknown HTTP method -->
+    <route>
+        <method>FETCH</method>
+        <path>/a</path>
+    </route>
+
+    <!-- No method at all -->
+    <route>
+        <path>/b</path>
+    </route>
+
+    <!-- No path -->
+    <route>
+        <method>GET</method>
+    </route>
+
+    <!-- Path without the leading slash -->
+    <route>
+        <method>GET</method>
+        <path>items</path>
+    </route>
+
+    <!-- Unclosed variable: not a valid Spring path pattern -->
+    <route>
+        <method>GET</method>
+        <path>/c/{id</path>
+    </route>
+
+    <!-- Same as the next route once variable names are ignored -->
+    <route>
+        <method>GET</method>
+        <path>/items/{id}</path>
+    </route>
+
+    <!-- Duplicate of /items/{id} -->
+    <route>
+        <method>GET</method>
+        <path>/items/{itemId}</path>
+    </route>
+
+    <!-- Declared twice with the exact same path -->
+    <route>
+        <method>POST</method>
+        <path>/items</path>
+    </route>
+    <route>
+        <method>POST</method>
+        <path>/items</path>
+    </route>
+
+    <!-- Schema file that does not exist -->
+    <route>
+        <method>POST</method>
+        <path>/orders</path>
+        <schema>schemas/flow/missing.json</schema>
+    </route>
+
+    <!-- Schema file with an unsupported keyword -->
+    <route>
+        <method>PUT</method>
+        <path>/orders</path>
+        <schema>schemas/unsupported.json</schema>
+    </route>
+
+    <!-- Empty roles: neither "any caller" (that is no tag) nor a role list -->
+    <route>
+        <method>GET</method>
+        <path>/r1</path>
+        <roles> </roles>
+    </route>
+
+    <!-- Blank entry between two roles -->
+    <route>
+        <method>GET</method>
+        <path>/r2</path>
+        <roles>ADMIN,,DRIVER</roles>
+    </route>
+
+    <!-- Misspelled role -->
+    <route>
+        <method>GET</method>
+        <path>/r3</path>
+        <roles>RESTAURANT_OWNR</roles>
+    </route>
+</routes>

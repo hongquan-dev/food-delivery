@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fooddelivery</groupId>
+        <artifactId>food-delivery-libs</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+<!--        <version>1.0.0</version>-->
+    </parent>
+
+    <artifactId>common-api-flow-lib</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Food Delivery :: Common API Flow Library</name>
+    <description>API request flow for Spring MVC microservices: route registration (api-routes.xml), JSON Schema check and dynamic validator invocation, auto-configured</description>
+
+    <dependencies>
+        <!-- Shared response format (ApiResponse, through common-dto-lib), ApiResponseWriter and exception handling -->
+        <dependency>
+            <groupId>com.fooddelivery</groupId>
+            <artifactId>common-web-lib</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+        </dependency>
+        <!-- Jackson 3, the default of Spring Boot 4: JSON bodies and schemas, and the api-routes.xml file -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-xml</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-api</artifactId>
+        </dependency>
+        <!-- Tests: JUnit 5, AssertJ, Mockito, spring-test, spring-boot-test (ApplicationContextRunner) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Provided by the embedded servlet container of the consuming service -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+</project>

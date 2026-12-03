@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "properties": {
+    "count": { "type": 5 },
+    "tags": { "type": ["string", "list"] }
+  }
+}

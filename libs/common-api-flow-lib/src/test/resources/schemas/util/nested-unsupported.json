@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "address": {
+      "type": "object",
+      "properties": {
+        "lines": { "type": "array", "items": { "type": "string", "maxLength": 50 } }
+      }
+    }
+  }
+}

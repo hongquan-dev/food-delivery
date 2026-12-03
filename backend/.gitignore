@@ -1,0 +1,14 @@
+# Maven / Java rules of the backend; common rules (OS, IDE, logs, secrets) are in ../.gitignore
+
+# --- Build output ---
+target/
+out/
+*.class
+*.jar
+*.war
+# JVM crash logs
+hs_err_pid*
+replay_pid*
+
+# --- Local config: real database passwords and token keys; only application.properties.example is committed ---
+**/src/main/resources/application.properties
