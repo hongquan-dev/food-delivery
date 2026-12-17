@@ -8,9 +8,9 @@ Hiện mới có nền tảng (API flow, database) và health check; nghiệp v�
 
 ## 1. Chạy service
 
-**Yêu cầu:** Java 21; PostgreSQL ở `localhost:5432` có database `FD_order_db` (tạo một lần:
-`CREATE DATABASE "FD_order_db";`, chưa có migration nên chưa có bảng); thư viện `food-delivery-libs` (thư mục
-`../libs`) đã `mvn install`.
+**Yêu cầu:** Java 21; PostgreSQL ở `localhost:5432` có database `FD_order_db` (container `fd-postgres` ở chế độ code
+trên máy, mục "Docker" trong README gốc; tự tạo database, chưa có migration nên chưa có bảng); thư viện
+`food-delivery-libs` (thư mục `../libs`) đã `mvn install`.
 
 ```bash
 # Từ thư mục backend

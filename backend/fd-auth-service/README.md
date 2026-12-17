@@ -37,7 +37,8 @@ Mục lục:
 **Yêu cầu:**
 
 - Java 21, Maven.
-- PostgreSQL ở `localhost:5432` có database `FD_auth_db` (tài khoản trong `application.properties`). Bảng do
+- PostgreSQL ở `localhost:5432` có database `FD_auth_db` (tài khoản và mật khẩu trong `../.env`): container
+  `fd-postgres`, chạy bằng `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres` ở thư mục gốc `food-delivery`. Bảng do
   **Flyway** tạo lúc khởi động, xem [mục 7](#7-cơ-sở-dữ-liệu).
 - Thư viện dùng chung đã được cài vào `~/.m2`:
 
@@ -448,7 +449,7 @@ Schema do Flyway quản lý, **không** để Hibernate tự sửa:
 
 ```bash
 # Cách 1 (khuyên dùng ở dev): xoá DB, tạo lại; Flyway tạo bảng từ V1 khi chạy service
-psql -U postgres -c 'DROP DATABASE "FD_auth_db"' -c 'CREATE DATABASE "FD_auth_db"'
+docker exec fd-postgres psql -U postgres -c 'DROP DATABASE "FD_auth_db"' -c 'CREATE DATABASE "FD_auth_db"'
 
 # Cách 2: giữ dữ liệu, đánh dấu DB hiện tại là đã ở V1 (Flyway sẽ không chạy V1 nữa)
 mvn spring-boot:run -Dspring-boot.run.arguments="--spring.flyway.baseline-on-migrate=true --spring.flyway.baseline-version=1"
@@ -489,16 +490,19 @@ Mọi property `auth.*` được bind vào `config/properties/AuthProperties` l�
 - Khoá không parse được, ngắn hơn 2048 bit, hoặc private key và public key **không cùng một cặp**
   (`config/security/JwtKeyConfig`).
 
-> **Khoá RSA đặt trong `application.properties`**, file này không có trên git: mỗi máy tạo từ
-> `application.properties.example` và tự sinh khoá (xem mục "Tạo file cấu hình trước khi chạy" trong README gốc).
-> Khi deploy thật: đọc khoá từ secret / biến môi trường, đổi `auth.jwt.key-id`.
+> **Khoá RSA không nằm trong `application.properties`**: file đó chỉ ghi `${AUTH_JWT_PRIVATE_KEY}` /
+> `${AUTH_JWT_PUBLIC_KEY}`, giá trị thật đặt trong `.env` ở thư mục gốc (không có trên git, mỗi máy tự sinh khoá; xem
+> mục "Docker" trong README gốc). Khi deploy thật: đưa khoá vào secret / biến môi trường, đổi `auth.jwt.key-id`.
 
 **Sinh cặp khoá RSA** (2048 bit, private key PKCS#8, public key X.509), rồi dán phần Base64 giữa hai dòng
-`BEGIN`/`END` vào `auth.jwt.private-key` / `auth.jwt.public-key` (dòng `BEGIN`/`END` và xuống dòng được bỏ qua):
+`BEGIN`/`END` vào `AUTH_JWT_PRIVATE_KEY` / `AUTH_JWT_PUBLIC_KEY` của `.env`, mỗi khoá một dòng:
 
 ```bash
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
 openssl pkey -in private.pem -pubout -out public.pem
+grep -v -- '-----' private.pem | tr -d '\n'; echo    # -> AUTH_JWT_PRIVATE_KEY
+grep -v -- '-----' public.pem | tr -d '\n'; echo     # -> AUTH_JWT_PUBLIC_KEY
+rm private.pem public.pem
 ```
 
 ---

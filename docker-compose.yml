@@ -1,0 +1,130 @@
+# Whole stack in Docker: only nginx (frontend) is published, on this machine only. Usage: "Docker" in README.md
+# Config of the services, in three layers: application.properties in the jar (1), docker/config mounted over it (2),
+# .env as environment variables (3, secrets); a later layer wins
+name: food-delivery
+
+x-backend: &backend
+  build: &backend-build
+    context: .
+    dockerfile: backend/Dockerfile
+  restart: unless-stopped
+  environment:
+    TZ: Asia/Ho_Chi_Minh
+
+x-database-env: &database-env
+  TZ: Asia/Ho_Chi_Minh
+  POSTGRES_USER: ${POSTGRES_USER:-postgres}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env, see .env.example}
+
+services:
+  # PostgreSQL shared by auth, order and restaurant; each has its own database, tables come from Flyway.
+  # No published port: docker-compose.dev.yml publishes it to this machine for services run from the IDE
+  postgres:
+    image: postgres:18
+    container_name: fd-postgres
+    restart: unless-stopped
+    environment: *database-env
+    volumes:
+      # postgres:18 keeps its data under /var/lib/postgresql/18/docker, so the volume is mounted one level up
+      - postgres-data:/var/lib/postgresql
+      # Runs only when the volume is empty (first start): creates FD_auth_db, FD_order_db, FD_restaurant_db
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  auth:
+    <<: *backend
+    build:
+      <<: *backend-build
+      args: { SERVICE: auth }
+    image: food-delivery/auth
+    container_name: fd-auth
+    environment:
+      <<: *database-env
+      AUTH_JWT_PRIVATE_KEY: ${AUTH_JWT_PRIVATE_KEY:?Set AUTH_JWT_PRIVATE_KEY in .env, see .env.example}
+      AUTH_JWT_PUBLIC_KEY: ${AUTH_JWT_PUBLIC_KEY:?Set AUTH_JWT_PUBLIC_KEY in .env, see .env.example}
+      # Origin of nginx as the browser sees it, for auth.allowed-origins
+      FRONTEND_PORT: ${FRONTEND_PORT:-8000}
+    volumes:
+      - ./docker/config/auth.properties:/app/config/application.properties:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8081/auth/.well-known/jwks.json"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+
+  restaurant:
+    <<: *backend
+    build:
+      <<: *backend-build
+      args: { SERVICE: restaurant }
+    image: food-delivery/restaurant
+    container_name: fd-restaurant
+    environment: *database-env
+    volumes:
+      - ./docker/config/restaurant.properties:/app/config/application.properties:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8082/restaurant/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+
+  order:
+    <<: *backend
+    build:
+      <<: *backend-build
+      args: { SERVICE: order }
+    image: food-delivery/order
+    container_name: fd-order
+    environment: *database-env
+    volumes:
+      - ./docker/config/order.properties:/app/config/application.properties:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8083/order/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+
+  # Fetches the JWKS of auth at its first request, so it may start before auth
+  gateway:
+    <<: *backend
+    build:
+      <<: *backend-build
+      args: { SERVICE: gateway }
+    image: food-delivery/gateway
+    container_name: fd-gateway
+    volumes:
+      - ./docker/config/gateway.properties:/app/config/application.properties:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8080/gateway/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+
+  # nginx: the Vite build plus the /api proxy to the gateway (frontend/nginx.conf)
+  frontend:
+    build: ./frontend
+    image: food-delivery/frontend
+    container_name: fd-frontend
+    restart: unless-stopped
+    ports:
+      # 127.0.0.1 only: other machines on the network cannot reach it, and Secure cookies need localhost over HTTP
+      - "127.0.0.1:${FRONTEND_PORT:-8000}:80"
+    depends_on:
+      - gateway
+
+volumes:
+  postgres-data:

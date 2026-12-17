@@ -1,0 +1,14 @@
+# Build context of backend/Dockerfile (the repository root): only what Maven needs, so .env and build output stay out
+*
+!mvnw
+!pom.xml
+!.mvn
+!libs
+!backend
+
+# Build output and IDE files of the host, which may be stale or half-written by the IDE
+**/target
+**/.idea
+**/*.iml
+backend/.run
+backend/.claude

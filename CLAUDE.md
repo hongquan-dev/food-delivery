@@ -31,8 +31,15 @@ File này chỉ ghi những gì liên quan tới nhiều phần cùng lúc; khô
 - **Đổi API của backend mà frontend đang gọi** (path, body, mã lỗi, cookie): cập nhật phía frontend trong cùng việc.
   Type của frontend sinh bằng Orval từ OpenAPI của service đang chạy (`npm run api:gen`, xem `frontend/orval.config.ts`).
 - Đường dẫn giữa các phần viết tương đối theo cấu trúc này (`../libs`, `../backend`, `../frontend`).
+- **Docker** (`docker-compose.yml`, `docker-compose.dev.yml`, `docker/`, `backend/Dockerfile`, `frontend/Dockerfile`,
+  `frontend/nginx.conf`; cách chạy: mục "Docker" trong README): chỉ nginx được publish (trên `127.0.0.1`), không thêm
+  `ports` cho service khác vào `docker-compose.yml`. Proxy `/api` của `frontend/nginx.conf` phải làm đúng như proxy
+  của `frontend/vite.config.ts` (bỏ tiền tố, đổi path cookie): sửa một bên thì sửa bên kia. Cấu hình backend theo ba
+  lớp (mục "File cấu hình" của `backend/CLAUDE.md`); bí mật chỉ nằm trong `.env`, mẫu ở `.env.example`.
 
 ## Kiểm tra trước khi báo xong
 
 - Sửa `libs` hoặc `backend`: `./mvnw clean install` ở gốc, tất cả phải pass.
 - Sửa `frontend`: lệnh kiểm tra trong [frontend/CLAUDE.md](frontend/CLAUDE.md).
+- Sửa Docker, cấu hình backend hay proxy: `docker compose up -d --build`, chờ `docker compose ps` báo (healthy), rồi
+  thử qua `http://localhost:8000` (trang, đăng nhập, `/api/auth/me`, `/api/auth/refresh`).

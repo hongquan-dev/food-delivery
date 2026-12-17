@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       // Mọi request /api/** được chuyển tới VITE_PROXY_TARGET (fd-gateway-service), bỏ tiền tố /api.
       // Trình duyệt chỉ thấy origin của Vite nên cookie HttpOnly của fd-auth-service hoạt động, không vướng CORS.
+      // Trong Docker, nginx.conf làm đúng việc này: sửa proxy ở đây thì sửa cả ở đó
       proxy: {
         '/api': {
           target: backend,

@@ -1,0 +1,12 @@
+# Build context of the frontend image: sources only; node_modules is installed by npm ci inside the image
+node_modules
+dist
+*.tsbuildinfo
+# Machine-specific env (e.g. VITE_USE_MOCK=true in .env.local) must not reach the image
+.env
+.env.*
+!.env.example
+.claude
+.vscode
+Dockerfile
+.dockerignore

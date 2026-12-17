@@ -19,55 +19,30 @@ Thư viện dùng chung `food-delivery-libs` (thư mục `../libs`, cùng cấp 
 `~/.m2` trước: `cd ../libs && mvn install`. Hoặc chạy `./mvnw clean install` ở thư mục gốc `food-delivery`: `pom.xml`
 ở đó gom `libs` và `backend`, build `libs` trước rồi tới backend trong một lần.
 
-## Tạo file cấu hình trước khi chạy
+## Cấu hình
 
-File `application.properties` của các service chứa mật khẩu database và khoá ký token, nên mỗi máy tự tạo và không
-chia sẻ cho người khác. Dự án chỉ kèm file mẫu `application.properties.example` nằm cạnh chỗ của nó, trong
-`src/main/resources/` của từng service. Thiếu file thật thì service không khởi động được.
+Cấu hình của mỗi service chia ba lớp, lớp sau ghi đè lớp trước. Quy tắc khi thêm property: mục "File cấu hình" của
+[CLAUDE.md](CLAUDE.md).
 
-1. Tạo file thật từ file mẫu, một lần trên mỗi máy (lệnh không ghi đè file đã có):
+| Lớp | File | Commit | Nội dung |
+|---|---|---|---|
+| 1. Trong jar, image | `fd-*/src/main/resources/application.properties` | Có | Mọi property, giá trị cho chạy trên máy; bí mật chỉ ghi `${POSTGRES_PASSWORD}`, `${AUTH_JWT_PRIVATE_KEY}`... |
+| 2. Ngoài image | `../docker/config/<service>.properties`, mount thành `/app/config/application.properties` | Có | Chỉ khi chạy trong Docker: `server.address=0.0.0.0`, host `postgres`, `http://auth:8081`... |
+| 3. Ngoài cùng | `../.env` | **Không** | Bí mật: mật khẩu DB, cặp khoá JWT |
 
-   ```bash
-   for f in fd-*/src/main/resources/application.properties.example; do cp -n "$f" "${f%.example}"; done
-   ```
+Trước lần chạy đầu chỉ cần tạo `../.env` (mục "Docker" trong [../README.md](../README.md), có lệnh sinh khoá JWT).
+Service chạy trên máy (IntelliJ, `./mvnw spring-boot:run`) tự đọc `../.env` qua `spring.config.import`, dù thư mục làm
+việc là `backend/`, module hay thư mục gốc; trong Docker, compose truyền các giá trị đó thành biến môi trường.
 
-   Windows: trong mỗi thư mục `fd-*/src/main/resources/`, copy `application.properties.example` thành
-   `application.properties`.
-
-2. Điền giá trị thật vào các chỗ đánh dấu:
-
-   | Service | Property | Giá trị |
-   |---|---|---|
-   | auth, order, restaurant | `spring.datasource.password` (thay `CHANGE_ME`) | Mật khẩu PostgreSQL trên máy bạn; sai user hay URL thì sửa luôn `spring.datasource.username` / `url` |
-   | auth | `auth.jwt.private-key`, `auth.jwt.public-key` (thay `PASTE_...`) | Cặp khoá RSA tự sinh bằng lệnh bên dưới |
-
-   Sinh cặp khoá RSA rồi in ra phần Base64 trên một dòng, dán vào hai property trên:
-
-   ```bash
-   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
-   openssl pkey -in private.pem -pubout -out public.pem
-   grep -v -- '-----' private.pem | tr -d '\n'; echo    # -> auth.jwt.private-key
-   grep -v -- '-----' public.pem | tr -d '\n'; echo     # -> auth.jwt.public-key
-   rm private.pem public.pem
-   ```
-
-   Mỗi máy dùng cặp khoá riêng cũng được: gateway lấy public key của auth qua JWKS, không cần cấu hình gì thêm.
-
-3. Các property còn lại giữ nguyên giá trị mẫu là chạy được trên máy dev. Ý nghĩa từng property có comment ngay trong
-   file; riêng `auth.*` xem thêm mục 8 của [fd-auth-service/README.md](fd-auth-service/README.md).
-
-Khi cập nhật code mới, so file của mình với file mẫu (vd. `diff fd-auth-service/src/main/resources/application.properties{,.example}`)
-để thêm các property mới.
+Ý nghĩa từng property có comment ngay trong `application.properties`; riêng `auth.*` xem thêm mục 8 của
+[fd-auth-service/README.md](fd-auth-service/README.md).
 
 ## Chạy gateway, auth, order và restaurant
 
-1. PostgreSQL ở `localhost:5432` có ba database, tạo một lần bằng tay (bảng do Flyway tạo khi service khởi động):
-
-   ```sql
-   CREATE DATABASE "FD_auth_db";
-   CREATE DATABASE "FD_order_db";
-   CREATE DATABASE "FD_restaurant_db";
-   ```
+1. PostgreSQL ở `localhost:5432` có ba database `FD_auth_db`, `FD_order_db`, `FD_restaurant_db`: ở thư mục gốc
+   `food-delivery` chạy `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres` (chế độ code
+   trên máy, mục "Docker" trong [../README.md](../README.md)). Container tự tạo ba database ở lần chạy đầu; bảng do
+   Flyway tạo khi service khởi động.
 
 2. Khởi động, mỗi lệnh một terminal. Thứ tự không bắt buộc: gateway chỉ tải public key của auth ở request đầu tiên.
 
@@ -103,9 +78,11 @@ phía sau tin header `X-User-Id` do gateway gắn.
 
 Vì vậy chỉ gateway nghe trên mọi địa chỉ. Các service khác chỉ nghe trên `127.0.0.1` (`server.address`; gRPC server
 sau này cũng vậy, `spring.grpc.server.address`): máy khác trong LAN gọi thẳng `<IP>:8081` bị từ chối kết nối, còn
-gateway, các service và Postman trên **cùng máy** vẫn gọi được. Khi deploy (Docker, K8s), đặt `SERVER_ADDRESS=0.0.0.0`
-(và `SPRING_GRPC_SERVER_ADDRESS=0.0.0.0` nếu có gRPC) để các container gọi được nhau, và **không** publish các port
-này ra ngoài; chỉ publish `8080`.
+gateway, các service và Postman trên **cùng máy** vẫn gọi được.
+
+Trong Docker (`../docker-compose.yml`), các service nghe `0.0.0.0` (`../docker/config/`) để container khác gọi được,
+nhưng **không** port nào của backend được publish: trình duyệt chỉ vào nginx ở `http://localhost:8000`, nginx chuyển
+`/api/**` sang gateway. Bảng dưới là port khi chạy trên máy; trong Docker chỉ gọi được từ container khác.
 
 | Service | Port | Health check |
 |---|---:|---|

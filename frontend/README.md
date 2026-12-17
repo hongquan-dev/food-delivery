@@ -32,6 +32,10 @@ nhập từ origin này. Mọi request `/api/**`
 `fd-auth-service`; cookie `refresh_token` (`Path=/auth`) được đổi thành `Path=/api/auth` để trình duyệt gửi kèm.
 Vì frontend và API chạy cùng origin nên cookie HttpOnly của `fd-auth-service` hoạt động, không gặp lỗi CORS.
 
+Chạy trong Docker (`docker compose up -d --build` ở thư mục gốc, mở `http://localhost:8000`): image build bằng
+`Dockerfile`, nginx phục vụ bản build và proxy `/api` theo `nginx.conf`, làm đúng như proxy của Vite ở trên. Sửa
+proxy của Vite thì sửa cả `nginx.conf`. Chi tiết: mục "Docker" trong `../README.md`.
+
 Sau khi đăng nhập, trang chủ là trang kiểm tra phiên: làm mới phiên bằng `POST /auth/refresh` và ghi nhật ký request.
 Muốn thấy access token hết hạn nhanh, đặt `auth.jwt.access-ttl=1m` trong `application.properties` của `fd-auth-service` khi thử.
 

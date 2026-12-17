@@ -189,10 +189,12 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 ```
 component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios, baseURL /api)
    -> Vite proxy /api/** -> bỏ /api -> gateway :8080 -> service
+   (trong Docker: nginx /api/** -> bỏ /api -> container gateway, theo nginx.conf)
 ```
 
 - Cookie HttpOnly `access_token`, `refresh_token` do auth đặt; frontend không đọc token, chỉ gửi `withCredentials`.
-- Proxy đổi `Path=/auth` của cookie thành `Path=/api/auth` để trình duyệt gửi `refresh_token` kèm `/api/auth/refresh`.
+- Proxy (Vite, hoặc nginx trong Docker) đổi `Path=/auth` của cookie thành `Path=/api/auth` để trình duyệt gửi
+  `refresh_token` kèm `/api/auth/refresh`.
 - Response 401 (trừ `/auth/login`, `/register`, `/refresh`, `/logout`): gọi `refreshSession()` một lần rồi gửi lại
   request; refresh hỏng -> `signOut('Phiên đăng nhập đã hết hạn...')` và về `/login`.
 - Mọi lỗi tới UI là `ApiError`. Form dùng `applyApiErrors` để hiện lỗi theo field.
@@ -223,6 +225,9 @@ thay cho bản HTTP, hook và component không biết khác biệt. Đổi biế
 
 - `.env.development`, `.env.example` được commit; `.env.local` riêng từng máy (xem `.gitignore`).
 - `vite.config.ts`: alias `@` -> `src`, tách chunk vendor (`react`, `query`, `ui`), proxy `/api`.
+- `Dockerfile`: build production (`npm run build`, giá trị mặc định của `src/config/env.ts`) rồi chép `dist` vào nginx.
+- `nginx.conf`: nginx của image Docker, phục vụ `dist` (đường dẫn lạ -> `index.html`) và proxy `/api` giống
+  `vite.config.ts`; cách chạy: mục "Docker" trong `../README.md`.
 - `components.json`: cấu hình shadcn (`npx shadcn@latest add <tên>`).
 - `orval.config.ts`: mỗi service một khối, output `src/api/generated/<service>`, mutator `customInstance`.
 
@@ -236,9 +241,9 @@ thay cho bản HTTP, hook và component không biết khác biệt. Đổi biế
   (merchant), `INVALID_CREDENTIALS`, `ACCOUNT_DISABLED` (form đăng nhập). Backend đổi tên mã thì phải sửa frontend cùng lúc.
 - **`UserRole`** (`features/auth/types.ts`) khớp enum `UserRole` của common-dto-lib; thêm role ở backend thì thêm ở
   đây và quyết định trang chủ trong `role-home.ts`.
-- **Cookie và origin**: frontend không đọc hay lưu token; chạy ở `http://localhost:5173` (auth chỉ nhận đăng nhập từ
-  origin này); proxy đổi path cookie `/auth` -> `/api/auth`. Đổi tên/path cookie ở `AuthCookies` của backend thì sửa
-  `vite.config.ts`.
+- **Cookie và origin**: frontend không đọc hay lưu token; chạy ở `http://localhost:5173`, trong Docker ở
+  `http://localhost:8000` (auth chỉ nhận đăng nhập từ các origin này); proxy đổi path cookie `/auth` -> `/api/auth`.
+  Đổi tên/path cookie ở `AuthCookies` của backend thì sửa `vite.config.ts` và `nginx.conf`.
 - **`*.api.ts`**: bản HTTP và bản mock cùng chữ ký (`typeof xxxHttp`); thay bằng code Orval thì giữ nguyên chữ ký để
   hook và component không đổi.
 - **Schema Zod** (`features/*/schemas.ts`) cùng quy tắc với validator của backend (`AuthValidator`,

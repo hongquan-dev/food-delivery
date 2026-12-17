@@ -278,7 +278,8 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 ## 5. Database
 
 - Mỗi service sở hữu database riêng (`FD_auth_db`, `FD_order_db`, `FD_restaurant_db`); service không đọc database
-  của service khác. Database tạo tay một lần (`CREATE DATABASE`), bảng do Flyway tạo.
+  của service khác. PostgreSQL chạy trong container `fd-postgres` (`../docker-compose.yml`), ba database do
+  `../docker/postgres/init/` tạo ở lần chạy đầu; bảng do Flyway tạo.
 - Cấu trúc chỉ đổi qua migration Flyway trong `src/main/resources/db/migration` của service đó; Hibernate
   `ddl-auto=validate`. Quy tắc chi tiết trong `CLAUDE.md`.
 - `FD_auth_db`: bảng `users`, `refresh_tokens` (V1; V2 thêm unique `phone_number`), `login_failures` (V3).
@@ -297,12 +298,12 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 
 ## 6. Điểm mở rộng và cấu hình
 
-- `application.properties` của mỗi service mô tả từng property. File này không có trên git (`.gitignore`); git chỉ có
-  `application.properties.example` cùng thư mục, giá trị bí mật để trống (`CHANGE_ME`, `PASTE_...`).
-  `GrpcConventionsTest` đọc file mẫu. Nhóm chính: `auth.*` (`AuthProperties`: JWT, cookie,
-  thời hạn token, origin cho phép), `auth.login.*` (`LoginThrottleProperties`), `auth.cleanup.*`
-  (`CleanupProperties`, lịch chạy `auth.cleanup.cron`), `gateway.auth.*`
-  (`GatewayAuthProperties`), `gateway.rate-limit.*` (`RateLimitProperties`), `api-flow.*` (thư viện).
+- Cấu hình ba lớp (quy tắc: mục "File cấu hình" của `CLAUDE.md`): `application.properties` của mỗi service (trên git,
+  trong jar, không chứa bí mật, mô tả từng property; `GrpcConventionsTest` đọc file này), `../docker/config/` (ghi đè
+  khi chạy trong Docker), `../.env` (bí mật, đọc qua `spring.config.import` hoặc biến môi trường). Nhóm chính: `auth.*`
+  (`AuthProperties`: JWT, cookie, thời hạn token, origin cho phép), `auth.login.*` (`LoginThrottleProperties`),
+  `auth.cleanup.*` (`CleanupProperties`, lịch chạy `auth.cleanup.cron`), `gateway.auth.*` (`GatewayAuthProperties`),
+  `gateway.rate-limit.*` (`RateLimitProperties`), `api-flow.*` (thư viện).
 - Route của gateway: `spring.cloud.gateway.server.webflux.routes[*]` trong `application.properties` của gateway; route
   cần đăng nhập thêm `filters[0]=JwtAuth`, route cần chống spam thêm `RateLimit`.
 - Thêm API gRPC: làm đúng theo [`docs/grpc-conventions.md`](docs/grpc-conventions.md) (mẫu code từng file,
@@ -315,7 +316,8 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 
 - **Header danh tính**: service phía sau gateway tin `X-User-Id` / `X-User-Role` do gateway gắn; gateway luôn xoá bản
   client gửi. Port nội bộ (8081-8085, và port gRPC khi có) không được mở ra ngoài: chúng chỉ nghe trên `127.0.0.1`
-  (`server.address`, `spring.grpc.server.address`), chỉ gateway nghe trên mọi địa chỉ.
+  (`server.address`, `spring.grpc.server.address`), chỉ gateway nghe trên mọi địa chỉ. Trong Docker chúng nghe
+  `0.0.0.0` nhưng không được publish trong `../docker-compose.yml`; chỉ nginx (frontend) được publish.
 - **Role**: tên trong `UserRole` (common-dto-lib) nằm trong `users.role`, claim `role`, header `X-User-Role` và thẻ
   `<roles>`; không đổi tên hay xoá role đã có. Thêm role: hằng số mới + migration nới `ck_users_role`.
 - **Access token**: RS256, `kid` khớp JWKS, claim `sub` (user ID), `role`, `iss`, `iat`, `exp`, `jti`. Đổi ở `TokenService` thì phải

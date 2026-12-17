@@ -29,10 +29,10 @@ Làm theo thứ tự; mỗi bước tham chiếu mục có code mẫu.
 1. **Điều kiện:** service nhận và service gọi dùng `common-lib` (cần `BusinessException`). Service chưa dùng (vd.
    restaurant, delivery, chat) phải chuyển sang `common-lib` trước, kèm database riêng (xem `ARCHITECTURE.md` mục 2).
 2. **Hợp đồng** (mục 2): `fd-grpc-api/src/main/proto/<nhận>/v1/<tên>_service.proto`.
-3. **Server** ở service nhận (mục 3): pom, `application.properties`, validator, service nghiệp vụ (nếu chưa có),
-   `XxxGrpcService`, test.
-4. **Client** ở service gọi (mục 4): pom, `application.properties`, `GrpcClientConfig`, record kết quả,
-   `XxxGrpcClient`, test.
+3. **Server** ở service nhận (mục 3): pom, `application.properties` (và `../docker/config`), validator, service
+   nghiệp vụ (nếu chưa có), `XxxGrpcService`, test.
+4. **Client** ở service gọi (mục 4): pom, `application.properties` (và `../docker/config`), `GrpcClientConfig`,
+   record kết quả, `XxxGrpcClient`, test.
 5. **Tài liệu** (mục 5): `ARCHITECTURE.md`, README của hai service, `README.md` gốc.
 6. **Kiểm tra** (mục 6): `./mvnw clean install` pass (gồm `GrpcConventionsTest`, `ArchitectureDocTest`); chạy service
    nhận và gọi bằng grpcurl; chạy service gọi nếu đã có chỗ dùng client.
@@ -148,7 +148,9 @@ spring.grpc.server.port=9081
 - Port gRPC = port HTTP + 1000 (auth 8081 -> 9081, restaurant 8082 -> 9082, order 8083 -> 9083...). *(kiểm bởi
   test)*
 - **Không** ghi `spring.grpc.server.address` hay `spring.grpc.server.reflection.enabled`: `fd-grpc-api` đã đặt
-  `127.0.0.1` và `false`. Khi deploy, biến môi trường `SPRING_GRPC_SERVER_ADDRESS=0.0.0.0` ghi đè.
+  `127.0.0.1` và `false`. Trong Docker, thêm `spring.grpc.server.address=0.0.0.0` vào
+  `../docker/config/<service>.properties` (lớp 2 của cấu hình, xem mục "Docker" trong README gốc) để container khác
+  gọi được; không publish port gRPC trong `docker-compose.yml`.
 
 ### 3.3 Validator: `validation/UserGrpcValidator`
 
@@ -418,6 +420,8 @@ spring.grpc.client.channel.auth.target=static://localhost:9081
 ```
 
 - Tên channel là tên service nhận viết thường (`auth`, `restaurant`). Port = port gRPC của service nhận.
+- Trong Docker, ghi đè target bằng tên service của compose trong `../docker/config/<service gọi>.properties`, vd.
+  `spring.grpc.client.channel.auth.target=static://auth:9081`.
 - Deadline: mặc định 2s cho mọi lời gọi (`fooddelivery.grpc.client.default-deadline`, đổi được). Một lời gọi cần
   khác thì client đặt `stub.withDeadlineAfter(...)`. **Không** gọi mà không có deadline.
 

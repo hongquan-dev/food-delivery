@@ -61,14 +61,23 @@ gRPC, không có API HTTP nội bộ.
 - Thêm, sửa (method, path, body, header) hay xoá API thì thêm, sửa hay xoá file cURL tương ứng **trong cùng commit**,
   và chạy thử lệnh đó với service đang chạy.
 
-## File cấu hình: chỉ đẩy file mẫu
+## File cấu hình: ba lớp, bí mật chỉ ở `.env`
 
-`application.properties` của mọi service nằm trong `.gitignore` (chứa mật khẩu, khoá); git chỉ có
-`application.properties.example` cạnh nó. Cách tạo file thật: README gốc, mục "Tạo file cấu hình trước khi chạy".
+Cấu hình của service chia ba lớp, lớp sau ghi đè lớp trước (chi tiết: mục "Docker" trong README gốc):
 
-- Thêm, sửa, xoá property thì sửa **cả hai file trong cùng commit**: file thật để chạy thử, file mẫu để người khác có.
-- File mẫu không bao giờ chứa giá trị bí mật: thay bằng `CHANGE_ME` (giá trị gõ tay) hoặc `PASTE_...` (giá trị phải
-  sinh ra, vd. khoá), và ghi vào bảng trong README gốc cách lấy giá trị đó.
+1. **`src/main/resources/application.properties`**: được commit và đóng vào jar, image. Chứa mọi property, giá trị
+   cho chạy trên máy (`localhost`, `127.0.0.1`). **Không bao giờ chứa bí mật**: chỗ cần bí mật ghi
+   `${TÊN_BIẾN}`, vd. `spring.datasource.password=${POSTGRES_PASSWORD}`.
+2. **`../docker/config/<service>.properties`**: được commit, mount vào container. Chỉ chứa những gì khác đi khi chạy
+   trong Docker (địa chỉ nghe, tên host của container khác, origin của nginx).
+3. **`../.env`**: không commit, mỗi máy một file, tạo từ `../.env.example`. Chứa bí mật; compose truyền vào container
+   thành biến môi trường, service chạy trên máy đọc qua `spring.config.import`.
+
+- Thêm property: ghi vào lớp 1. Giá trị khác khi chạy trong Docker thì ghi thêm vào lớp 2 trong cùng commit.
+- Thêm bí mật: lớp 1 ghi `${TÊN_BIẾN}`; thêm `TÊN_BIẾN=CHANGE_ME` (giá trị gõ tay) hoặc `PASTE_...` (giá trị phải sinh
+  ra, vd. khoá) vào `../.env.example`, truyền biến cho service trong `../docker-compose.yml`, và ghi cách lấy giá trị
+  vào README gốc. Service chưa có `spring.config.import` thì chép dòng đó từ `fd-auth-service`.
+- Giá trị trong `.env` không có dấu nháy, khoảng trắng, `$` hay `#`: file được đọc cả bởi compose lẫn như `.properties`.
 - `.mvn/wrapper/maven-wrapper.properties` không phải cấu hình service, vẫn đẩy lên git.
 
 ## Thay đổi database: luôn qua migration
