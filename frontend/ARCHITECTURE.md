@@ -23,6 +23,8 @@ Trạng thái hiện tại:
 
 - Chạy với backend thật: đăng nhập, đăng ký, đăng xuất, làm mới phiên (auth-service); kênh nhà hàng tạo và xem quán
   (restaurant-service).
+- Trang quản trị `/admin` (role `ADMIN`) chỉ có giao diện: `admin.api.ts` **luôn dùng mock** vì backend chưa có API
+  admin, dữ liệu nằm trong bộ nhớ (F5 là về ban đầu).
 - Trang chủ `/` tạm thời là **trang kiểm tra phiên** (`session-test`) cho người đã đăng nhập: làm mới phiên, nhật ký
   request, đăng xuất.
 - Giao diện khách đặt món (`features/catalog`, `features/cart`) đã có component và dữ liệu giả, nhưng **chưa gắn vào
@@ -70,8 +72,8 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `app/providers.tsx` | QueryClient, `MotionConfig` (tôn trọng giảm chuyển động), `Toaster`, devtools khi dev; gọi `startRequestLog()` và `useSessionBootstrap()` |
 | `app/router.tsx` | Cây route (`createBrowserRouter`), mỗi trang lazy một chunk; guard bọc từng nhóm route |
 | `app/route-error.tsx` | Trang lỗi khi render route hỏng; chi tiết lỗi chỉ hiện khi dev |
-| `routes/paths.ts` | Hằng số đường dẫn: `/`, `/login`, `/register`, `/merchant` |
-| `routes/role-home.ts` | Trang đầu tiên của từng role (`RESTAURANT_OWNER` -> `/merchant`, role khác -> `/`) |
+| `routes/paths.ts` | Hằng số đường dẫn: `/`, `/login`, `/register`, `/merchant`, `/admin` và 5 trang con của admin |
+| `routes/role-home.ts` | Trang đầu tiên của từng role (`RESTAURANT_OWNER` -> `/merchant`, `ADMIN` -> `/admin`, role khác -> `/`) |
 | `routes/guards.tsx` | `ProtectedRoute`, `RoleRoute`, `RoleHomeRedirect`, `GuestRoute` |
 | `config/env.ts` | Biến môi trường có kiểu (`apiBaseUrl`, `useMock`, `isDev`); chỉ đọc env qua đây |
 | `config/site.ts` | Tên, mô tả, hotline, email hỗ trợ |
@@ -86,7 +88,7 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `lib/api-error.ts` | `ApiError` (`status`, `code`, `fieldErrors`); `ApiError.from()` chuẩn hoá mọi lỗi, `status=0` `NETWORK_ERROR` khi không tới được máy chủ |
 | `lib/form.ts` | `applyApiErrors(form, error, messages)`: lỗi theo field vào đúng ô, trả câu thông báo chung |
 | `lib/query-client.ts` | QueryClient: `staleTime` 60s, không retry lỗi 4xx, mutation không retry |
-| `lib/format.ts` | Định dạng tiền VND, khoảng cách, giờ, ngày, số điện thoại (`+84...` -> `0912 345 678`), số gọn (`12,4k`) |
+| `lib/format.ts` | Định dạng tiền VND, khoảng cách, giờ, ngày, ngày giờ, thời gian tương đối (`5 phút trước`), số điện thoại (`+84...` -> `0912 345 678`), số gọn (`12,4k`) |
 | `lib/utils.ts` | `cn()` (clsx + tailwind-merge), `sleep()` |
 | `api/mutator/custom-instance.ts` | Mutator cho code Orval: gọi qua `http`, `unwrap()` bóc `data`; chưa dùng |
 | `api/generated/` | Code Orval sinh (`npm run api:gen`), không sửa tay; hiện chỉ có README |
@@ -102,13 +104,14 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `common/logo.tsx` | Logo "Ăn Gì", hai tông sáng/tối |
 | `common/food-image.tsx` | Ảnh món/quán có nền tạm khi tải và hình thay thế khi lỗi |
 | `common/page-loader.tsx` | Màn chờ toàn trang (tải chunk, kiểm tra phiên) |
-| `common/data-table.tsx` | Bảng TanStack Table: sắp xếp, phân trang phía client; chưa dùng |
+| `common/data-table.tsx` | Bảng TanStack Table: sắp xếp, phân trang phía client; các trang admin dùng |
 | `layout/main-layout.tsx` | Header + nội dung + footer + giỏ hàng; hiện chỉ trang 404 dùng |
 | `layout/auth-layout.tsx` | Khung trang đăng nhập/đăng ký với phần minh hoạ bên cạnh |
 | `layout/site-header.tsx` | Logo, chọn địa chỉ, nút giỏ, menu tài khoản |
 | `layout/site-footer.tsx` | Footer, thông tin liên hệ từ `siteConfig` |
 | `layout/address-picker.tsx` | Chọn địa chỉ giao (`location.store`) |
 | `layout/user-menu.tsx` | Nút đăng nhập hoặc menu tài khoản + đăng xuất |
+| `layout/admin-layout.tsx` | Khung trang admin: menu trái nền cà tím (từ `lg`), ngăn kéo menu trên di động, số việc chờ, đăng xuất |
 
 ### features/auth
 
@@ -135,6 +138,19 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `components/restaurant-onboarding.tsx`, `create-restaurant-form.tsx` | Chưa có quán: các bước + form tạo quán |
 | `components/restaurant-overview.tsx`, `restaurant-status-badge.tsx` | Đã có quán: tổng quan, nhãn trạng thái |
 | `components/merchant-header.tsx` | Đầu trang kênh nhà hàng |
+
+### features/admin (trang quản trị, dữ liệu giả)
+
+| File | Vai trò |
+|---|---|
+| `api/admin.api.ts` | Luôn trỏ tới `adminMock`; có API thật thì thêm bản HTTP cùng chữ ký |
+| `hooks/use-admin.ts` | Query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi; `adminErrorMessage` theo mã lỗi |
+| `types.ts` | Hình dạng dự kiến: `AdminRestaurant` (có `REJECTED`, `reviewNote`), `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminOverview` |
+| `status.ts` | Nhãn + màu badge của từng trạng thái quán, hồ sơ tài xế, đơn |
+| `components/admin-ui.tsx` | `AdminPageHeader`, `FilterChips`, `TableSkeleton`, `LoadError`, `CellStack` |
+| `components/status-badges.tsx` | `StatusBadge` |
+| `components/reason-sheet.tsx` | Ngăn kéo nhập lý do (bắt buộc) cho từ chối / tạm ẩn |
+| `components/restaurant-review-table.tsx`, `driver-review-table.tsx` | Bảng duyệt quán, hồ sơ tài xế kèm thao tác hợp lệ theo trạng thái |
 
 ### features/session-test (trang kiểm tra phiên)
 
@@ -163,10 +179,15 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 |---|---|
 | `pages/session-test/session-test-page.tsx` | `/` (đã đăng nhập, không phải chủ quán): làm mới phiên, nhật ký request, đăng xuất |
 | `pages/merchant/merchant-home-page.tsx` | `/merchant`: chưa có quán thì onboarding, có rồi thì tổng quan |
+| `pages/admin/admin-overview-page.tsx` | `/admin`: hàng đợi quán chờ duyệt, số liệu hôm nay, đơn gần đây |
+| `pages/admin/admin-restaurants-page.tsx`, `admin-drivers-page.tsx` | `/admin/restaurants`, `/admin/drivers`: duyệt theo trạng thái |
+| `pages/admin/admin-users-page.tsx`, `admin-orders-page.tsx`, `admin-promotions-page.tsx` | `/admin/users` (khoá/mở), `/admin/orders` (chỉ xem), `/admin/promotions` (bật/tắt mã) |
 | `pages/auth/login-page.tsx`, `register-page.tsx` | `/login`, `/register` |
 | `pages/not-found-page.tsx` | Mọi đường dẫn khác, trong `MainLayout` |
 | `mocks/handlers/auth.mock.ts`, `restaurant.mock.ts` | Bản giả của `auth.api`, `restaurant.api`, cùng chữ ký; lưu tạm trong localStorage, kiểm tra role như backend |
 | `mocks/handlers/catalog.mock.ts` | Bản giả của `catalog.api` |
+| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán theo `backend/docs/restaurant-role-checklist.md` (sai -> 409 `INVALID_STATUS_TRANSITION`) |
+| `mocks/data/admin.ts` | Quán, tài khoản, hồ sơ tài xế, đơn, mã khuyến mãi cho trang admin; mốc thời gian tính lùi từ lúc tải |
 | `mocks/data/users.ts` | Tài khoản thử (`DEMO_ACCOUNT`, `seedAccounts`) |
 | `mocks/data/restaurants.ts`, `dishes.ts`, `categories.ts`, `promotions.ts`, `images.ts` | Quán, món, danh mục, voucher, ảnh Unsplash cho dữ liệu giả |
 | `mocks/utils.ts` | `mockLatency`, `ok()` dựng `ApiResponse`, `unsplash()` |
@@ -203,7 +224,7 @@ component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios
 
 - `ProtectedRoute`: chưa đăng nhập -> `/login`, nhớ trang định vào (`state.from`).
 - `RoleRoute roles={[...]}`: sai role -> trang chủ của role đó (`homePathFor`).
-- `RoleHomeRedirect`: ở `/`, role có trang riêng (chủ quán) được chuyển sang trang đó.
+- `RoleHomeRedirect`: ở `/`, role có trang riêng (chủ quán, admin) được chuyển sang trang đó.
 - `GuestRoute`: đã đăng nhập mà vào `/login`, `/register` -> trang định vào trước đó, hoặc trang chủ của role.
 - Chỉ để chọn giao diện: backend vẫn kiểm tra role của từng API (`<roles>` trong `api-routes.xml`).
 
@@ -211,6 +232,7 @@ component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios
 
 `env.useMock` (`VITE_USE_MOCK=true` trong `.env.local`) được đọc **khi nạp module**: mỗi `*.api.ts` export bản mock
 thay cho bản HTTP, hook và component không biết khác biệt. Đổi biến cần khởi động lại `npm run dev`.
+Riêng `admin.api.ts` dùng mock ở cả hai chế độ (backend chưa có API admin).
 
 ---
 

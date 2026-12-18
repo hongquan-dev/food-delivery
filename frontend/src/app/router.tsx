@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router'
+import { AdminLayout } from '@/components/layout/admin-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { MainLayout } from '@/components/layout/main-layout'
 import { RouteError } from '@/app/route-error'
@@ -39,6 +40,38 @@ export const router = createBrowserRouter([
           {
             path: paths.merchant,
             lazy: page(() => import('@/pages/merchant/merchant-home-page')),
+          },
+        ],
+      },
+      {
+        // Trang quản trị: chỉ tài khoản admin. Dữ liệu đang là mock (backend chưa có API admin)
+        element: <RoleRoute roles={['ADMIN']} />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              { path: paths.admin, lazy: page(() => import('@/pages/admin/admin-overview-page')) },
+              {
+                path: paths.adminRestaurants,
+                lazy: page(() => import('@/pages/admin/admin-restaurants-page')),
+              },
+              {
+                path: paths.adminDrivers,
+                lazy: page(() => import('@/pages/admin/admin-drivers-page')),
+              },
+              {
+                path: paths.adminUsers,
+                lazy: page(() => import('@/pages/admin/admin-users-page')),
+              },
+              {
+                path: paths.adminOrders,
+                lazy: page(() => import('@/pages/admin/admin-orders-page')),
+              },
+              {
+                path: paths.adminPromotions,
+                lazy: page(() => import('@/pages/admin/admin-promotions-page')),
+              },
+            ],
           },
         ],
       },

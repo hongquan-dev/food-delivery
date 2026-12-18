@@ -26,6 +26,30 @@ const day = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit',
 /** Ngày địa phương: "2026-11-26T15:53:46" -> "26/11/2026" */
 export const formatDate = (value: string | number | Date) => day.format(new Date(value))
 
+const dateTime = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+/** Giờ và ngày địa phương: "2026-11-26T15:53:46Z" -> "22:53 26/11/2026" */
+export const formatDateTime = (value: string | number | Date) => dateTime.format(new Date(value))
+
+const relative = new Intl.RelativeTimeFormat('vi-VN', { numeric: 'auto' })
+
+/** Khoảng cách tới bây giờ: "5 phút trước", "hôm qua"; quá 30 ngày thì về formatDate */
+export const formatRelative = (value: string | number | Date, now: Date = new Date()) => {
+  const seconds = Math.round((new Date(value).getTime() - now.getTime()) / 1000)
+  const abs = Math.abs(seconds)
+  if (abs < 60) return 'vừa xong'
+  if (abs < 3600) return relative.format(Math.round(seconds / 60), 'minute')
+  if (abs < 86400) return relative.format(Math.round(seconds / 3600), 'hour')
+  if (abs < 30 * 86400) return relative.format(Math.round(seconds / 86400), 'day')
+  return formatDate(value)
+}
+
 /** Số di động dạng backend lưu sang dạng quen đọc: "+84912345678" -> "0912 345 678". Dạng khác giữ nguyên */
 export const formatPhone = (value: string) => {
   const match = /^\+84(\d{3})(\d{3})(\d{3})$/.exec(value)

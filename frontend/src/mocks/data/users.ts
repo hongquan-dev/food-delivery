@@ -46,4 +46,17 @@ export const seedAccounts: MockAccount[] = [
       createdAt: '2026-11-20T09:00:00',
     },
   },
+  {
+    // Quản trị viên, để thử trang /admin
+    password: 'matkhau123',
+    user: {
+      id: 4,
+      username: 'quan.tri',
+      email: 'quantri@angi.vn',
+      phoneNumber: '+84911222333',
+      role: 'ADMIN',
+      active: true,
+      createdAt: '2025-12-01T08:00:00',
+    },
+  },
 ]

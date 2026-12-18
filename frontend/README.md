@@ -42,8 +42,9 @@ Muốn thấy access token hết hạn nhanh, đặt `auth.jwt.access-ttl=1m` tr
 Chạy không cần backend: tạo file `.env.local` với `VITE_USE_MOCK=true`, app dùng **dữ liệu giả**.
 Tài khoản thử: `demo` / `matkhau123` (đăng nhập bằng `demo@angi.vn` hoặc `0901 234 567` cũng được).
 Tài khoản `bi.khoa` / `matkhau123` dùng để thử trường hợp tài khoản bị khoá. Tài khoản `chu.quan` / `matkhau123` là
-chủ quán, đăng nhập vào thẳng kênh nhà hàng. Với backend thật, tài khoản chủ quán tạo bằng cách đăng ký rồi đổi role
-trong database (xem `postman/README.md` của backend).
+chủ quán, đăng nhập vào thẳng kênh nhà hàng. Tài khoản `quan.tri` / `matkhau123` là quản trị viên, vào thẳng
+trang `/admin` (trang admin luôn dùng dữ liệu giả vì backend chưa có API admin). Với backend thật, tài khoản chủ
+quán và quản trị viên tạo bằng cách đăng ký rồi đổi role trong database (xem `postman/README.md` của backend).
 
 | Lệnh | Việc |
 | --- | --- |

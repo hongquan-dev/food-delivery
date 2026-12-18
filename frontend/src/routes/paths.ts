@@ -3,4 +3,10 @@ export const paths = {
   login: '/login',
   register: '/register',
   merchant: '/merchant',
+  admin: '/admin',
+  adminRestaurants: '/admin/restaurants',
+  adminDrivers: '/admin/drivers',
+  adminUsers: '/admin/users',
+  adminOrders: '/admin/orders',
+  adminPromotions: '/admin/promotions',
 } as const
