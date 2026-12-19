@@ -14,7 +14,9 @@ public enum EntityType {
     FOOD(3, "Food", "Món ăn"),
     ORDER(4, "Order", "Đơn hàng"),
     PAYMENT(5, "Payment", "Thanh toán"),
-    REFRESH_TOKEN(6, "Refresh token", "Mã làm mới phiên đăng nhập");
+    REFRESH_TOKEN(6, "Refresh token", "Mã làm mới phiên đăng nhập"),
+    // One step of the admin review of a restaurant (restaurant_reviews of fd-restaurant-service)
+    RESTAURANT_REVIEW(7, "Restaurant review", "Lượt duyệt nhà hàng");
 
     // Digit written into the ID; must stay unique and stable
     private final int code;

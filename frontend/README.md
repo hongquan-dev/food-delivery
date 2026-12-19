@@ -43,7 +43,7 @@ Chạy không cần backend: tạo file `.env.local` với `VITE_USE_MOCK=true`,
 Tài khoản thử: `demo` / `matkhau123` (đăng nhập bằng `demo@angi.vn` hoặc `0901 234 567` cũng được).
 Tài khoản `bi.khoa` / `matkhau123` dùng để thử trường hợp tài khoản bị khoá. Tài khoản `chu.quan` / `matkhau123` là
 chủ quán, đăng nhập vào thẳng kênh nhà hàng. Tài khoản `quan.tri` / `matkhau123` là quản trị viên, vào thẳng
-trang `/admin` (trang admin luôn dùng dữ liệu giả vì backend chưa có API admin). Với backend thật, tài khoản chủ
+trang `/admin`. Với backend thật, trang duyệt quán gọi API thật, các trang admin khác vẫn dùng dữ liệu giả. Tài khoản chủ
 quán và quản trị viên tạo bằng cách đăng ký rồi đổi role trong database (xem `postman/README.md` của backend).
 
 | Lệnh | Việc |

@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * APIs of the restaurant service, under {@code /restaurant}: the health check, and creating and reading the restaurant
- * of the caller.
+ * APIs of the restaurant service for owners, under {@code /restaurant}: the health check, and creating, reading and
+ * resubmitting the restaurant of the caller. The admin's APIs are in {@code AdminRestaurantController}.
  *
  * <p>Each method receives the same {@code ApiRequest} instance that the route's validator checked, after the API flow
  * has checked the caller's role; the business rules are left to {@link RestaurantService}.
@@ -65,5 +65,23 @@ public class RestaurantController {
         long ownerUserId = request.getUserId().asLong();
         return ResponseHandler.generateResponse(ApiStatus.OK,
                 ApiResponse.success(restaurantService.findMine(ownerUserId)));
+    }
+
+    /**
+     * {@code POST /restaurant/restaurants/me/resubmit}: saves the corrected info of the caller's rejected restaurant,
+     * sends it for review again and returns it, now {@code PENDING}, with 200.
+     *
+     * <p>Flow: gateway {@code JwtAuth} (token) -> {@code <roles>RESTAURANT_OWNER</roles>} (role) ->
+     * {@code schemas/create-restaurant.json} (structure) -> {@code RestaurantValidator.validateResubmit} (required
+     * fields, format) -> this method -> {@link RestaurantService#resubmit} (404 if none, 409 if not
+     * {@code REJECTED}, save).
+     */
+    @PostMapping("/restaurants/me/resubmit")
+    public ResponseEntity<ApiResponse<RestaurantDto>> resubmit(ApiRequest request) {
+        // Never null here, as in create
+        long ownerUserId = request.getUserId().asLong();
+        RestaurantDto restaurant = restaurantService.resubmit(ownerUserId,
+                request.getBody(CreateRestaurantRequest.class));
+        return ResponseHandler.generateResponse(ApiStatus.OK, ApiResponse.success(restaurant));
     }
 }

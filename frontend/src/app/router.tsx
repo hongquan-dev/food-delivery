@@ -44,7 +44,7 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        // Trang quản trị: chỉ tài khoản admin. Dữ liệu đang là mock (backend chưa có API admin)
+        // Trang quản trị: chỉ tài khoản admin. Duyệt quán gọi backend thật, các trang khác còn dữ liệu giả
         element: <RoleRoute roles={['ADMIN']} />,
         children: [
           {

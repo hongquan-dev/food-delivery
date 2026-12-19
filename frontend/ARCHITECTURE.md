@@ -21,10 +21,10 @@ không cần backend.
 
 Trạng thái hiện tại:
 
-- Chạy với backend thật: đăng nhập, đăng ký, đăng xuất, làm mới phiên (auth-service); kênh nhà hàng tạo và xem quán
-  (restaurant-service).
-- Trang quản trị `/admin` (role `ADMIN`) chỉ có giao diện: `admin.api.ts` **luôn dùng mock** vì backend chưa có API
-  admin, dữ liệu nằm trong bộ nhớ (F5 là về ban đầu).
+- Chạy với backend thật: đăng nhập, đăng ký, đăng xuất, làm mới phiên (auth-service); kênh nhà hàng tạo, xem quán và
+  gửi duyệt lại quán bị từ chối; admin duyệt / từ chối / tạm ẩn / mở lại quán (restaurant-service).
+- Các trang quản trị khác (tài khoản, tài xế, đơn, khuyến mãi) và các số liệu ở tổng quan trừ số quán chờ duyệt chỉ có
+  giao diện: dữ liệu giả trong bộ nhớ (F5 là về ban đầu) vì backend chưa có API.
 - Trang chủ `/` tạm thời là **trang kiểm tra phiên** (`session-test`) cho người đã đăng nhập: làm mới phiên, nhật ký
   request, đăng xuất.
 - Giao diện khách đặt món (`features/catalog`, `features/cart`) đã có component và dữ liệu giả, nhưng **chưa gắn vào
@@ -131,21 +131,23 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 
 | File | Vai trò |
 |---|---|
-| `api/restaurant.api.ts` | `getMine` (404 `RESTAURANT_NOT_FOUND` -> `null`), `create` (fd-restaurant-service) |
-| `hooks/use-restaurant.ts` | `useMyRestaurant`, `useCreateRestaurant`; key theo id tài khoản |
+| `api/restaurant.api.ts` | `getMine` (404 `RESTAURANT_NOT_FOUND` -> `null`), `create`, `resubmit` (fd-restaurant-service) |
+| `hooks/use-restaurant.ts` | `useMyRestaurant`, `useCreateRestaurant`, `useResubmitRestaurant`; key theo id tài khoản |
 | `schemas.ts` | Zod tạo quán, cùng quy tắc `RestaurantValidator` của backend |
-| `types.ts` | `RestaurantDto`, `RestaurantStatus`, `CreateRestaurantRequest` |
+| `types.ts` | `RestaurantDto` (có `reviewNote`, `submittedAt`, `reviewedAt`), `RestaurantStatus` (có `REJECTED`), `CreateRestaurantRequest` |
 | `components/restaurant-onboarding.tsx`, `create-restaurant-form.tsx` | Chưa có quán: các bước + form tạo quán |
-| `components/restaurant-overview.tsx`, `restaurant-status-badge.tsx` | Đã có quán: tổng quan, nhãn trạng thái |
+| `components/restaurant-info-fields.tsx` | Bốn ô thông tin quán, dùng chung cho form tạo quán và form gửi duyệt lại |
+| `components/restaurant-overview.tsx`, `restaurant-status-badge.tsx` | Đã có quán: tổng quan, nhãn trạng thái; tạm ẩn thì hiện lý do; bị từ chối thì hiện lý do + form gửi lại |
+| `components/resubmit-restaurant-form.tsx` | Quán bị từ chối: form điền sẵn, nút "Gửi duyệt lại" chỉ bấm được khi đã sửa |
 | `components/merchant-header.tsx` | Đầu trang kênh nhà hàng |
 
-### features/admin (trang quản trị, dữ liệu giả)
+### features/admin (trang quản trị; duyệt quán gọi backend, phần còn lại dữ liệu giả)
 
 | File | Vai trò |
 |---|---|
-| `api/admin.api.ts` | Luôn trỏ tới `adminMock`; có API thật thì thêm bản HTTP cùng chữ ký |
+| `api/admin.api.ts` | Bản HTTP: danh sách và duyệt quán gọi fd-restaurant-service, số quán chờ duyệt ở tổng quan đếm từ backend, các hàm khác lấy từ `adminMock`; mock khi `env.useMock` |
 | `hooks/use-admin.ts` | Query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi; `adminErrorMessage` theo mã lỗi |
-| `types.ts` | Hình dạng dự kiến: `AdminRestaurant` (có `REJECTED`, `reviewNote`), `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminOverview` |
+| `types.ts` | `AdminRestaurant` khớp `RestaurantDto` của backend (chưa có tên chủ quán); hình dạng dự kiến: `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminOverview` |
 | `status.ts` | Nhãn + màu badge của từng trạng thái quán, hồ sơ tài xế, đơn |
 | `components/admin-ui.tsx` | `AdminPageHeader`, `FilterChips`, `TableSkeleton`, `LoadError`, `CellStack` |
 | `components/status-badges.tsx` | `StatusBadge` |
@@ -186,7 +188,7 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `pages/not-found-page.tsx` | Mọi đường dẫn khác, trong `MainLayout` |
 | `mocks/handlers/auth.mock.ts`, `restaurant.mock.ts` | Bản giả của `auth.api`, `restaurant.api`, cùng chữ ký; lưu tạm trong localStorage, kiểm tra role như backend |
 | `mocks/handlers/catalog.mock.ts` | Bản giả của `catalog.api` |
-| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán theo `backend/docs/restaurant-role-checklist.md` (sai -> 409 `INVALID_STATUS_TRANSITION`) |
+| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán giống `RestaurantReviewService` (sai -> 409 `INVALID_STATUS_TRANSITION`, thiếu lý do -> 400 `INVALID_REVIEW_NOTE`) |
 | `mocks/data/admin.ts` | Quán, tài khoản, hồ sơ tài xế, đơn, mã khuyến mãi cho trang admin; mốc thời gian tính lùi từ lúc tải |
 | `mocks/data/users.ts` | Tài khoản thử (`DEMO_ACCOUNT`, `seedAccounts`) |
 | `mocks/data/restaurants.ts`, `dishes.ts`, `categories.ts`, `promotions.ts`, `images.ts` | Quán, món, danh mục, voucher, ảnh Unsplash cho dữ liệu giả |
@@ -232,7 +234,7 @@ component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios
 
 `env.useMock` (`VITE_USE_MOCK=true` trong `.env.local`) được đọc **khi nạp module**: mỗi `*.api.ts` export bản mock
 thay cho bản HTTP, hook và component không biết khác biệt. Đổi biến cần khởi động lại `npm run dev`.
-Riêng `admin.api.ts` dùng mock ở cả hai chế độ (backend chưa có API admin).
+Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho phần quán; tài khoản, tài xế, đơn, khuyến mãi vẫn là mock.
 
 ---
 
@@ -259,8 +261,9 @@ Riêng `admin.api.ts` dùng mock ở cả hai chế độ (backend chưa có API
 
 - **`ApiResponse<T>`** (`types/api.ts`) khớp `ApiResponse` của common-dto-lib (`success`, `status`, `code`,
   `message`, `data`, `errors[]`, `meta`). Backend đổi format thì sửa ở đây và `ApiError.from`.
-- **Mã lỗi** UI rẽ nhánh theo: `REFRESH_CONFLICT` (`lib/http.ts`), `RESTAURANT_NOT_FOUND`, `RESTAURANT_ALREADY_EXISTS`
-  (merchant), `INVALID_CREDENTIALS`, `ACCOUNT_DISABLED` (form đăng nhập). Backend đổi tên mã thì phải sửa frontend cùng lúc.
+- **Mã lỗi** UI rẽ nhánh theo: `REFRESH_CONFLICT` (`lib/http.ts`), `RESTAURANT_NOT_FOUND`, `RESTAURANT_ALREADY_EXISTS`,
+  `INVALID_STATUS_TRANSITION` (merchant, admin), `INVALID_REVIEW_NOTE` (admin), `INVALID_CREDENTIALS`,
+  `ACCOUNT_DISABLED` (form đăng nhập). Backend đổi tên mã thì phải sửa frontend cùng lúc.
 - **`UserRole`** (`features/auth/types.ts`) khớp enum `UserRole` của common-dto-lib; thêm role ở backend thì thêm ở
   đây và quyết định trang chủ trong `role-home.ts`.
 - **Cookie và origin**: frontend không đọc hay lưu token; chạy ở `http://localhost:5173`, trong Docker ở

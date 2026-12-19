@@ -22,6 +22,8 @@ import static org.assertj.core.api.Assertions.tuple;
 /**
  * Unit tests of {@link RestaurantValidator#validateCreate}, with the JSON body wrapped in an {@link ApiRequest} as the
  * API flow builds it. Each invalid case checks the status, the error code and the field errors the form shows.
+ * {@link RestaurantValidator#validateResubmit} shares the same rules, so it is only checked for one valid and one
+ * invalid body.
  */
 class RestaurantValidatorTest {
 
@@ -123,6 +125,23 @@ class RestaurantValidatorTest {
                 tuple("address", "Address is required"),
                 tuple("phoneNumber", "Phone number is required"),
                 tuple("description", "Description must be at most 1000 characters"));
+    }
+
+    @Test
+    void resubmitWithAValidBodyPasses() {
+        assertThatCode(() -> validator.validateResubmit(request(body(NAME, ADDRESS, PHONE, null))))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void resubmitAppliesTheRulesOfCreation() {
+        BusinessException e = catchThrowableOfType(BusinessException.class,
+                () -> validator.validateResubmit(request(body(NAME, ADDRESS, "abc", null))));
+
+        assertThat(e.getStatus()).isEqualTo(ApiStatus.BAD_REQUEST);
+        assertThat(e.getCode()).isEqualTo("INVALID_RESTAURANT_INFO");
+        assertThat(e.getErrors()).containsExactly(
+                new FieldErrorDetail("phoneNumber", "Phone number must be a Vietnamese mobile number"));
     }
 
     private static String body(String name, String address, String phoneNumber, String description) {

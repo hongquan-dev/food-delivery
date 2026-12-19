@@ -28,3 +28,15 @@ export function useCreateRestaurant() {
     },
   })
 }
+
+/** Gửi duyệt lại quán bị từ chối; xong thì đưa quán (đã về chờ duyệt) vào cache để trang đổi ngay. */
+export function useResubmitRestaurant() {
+  const queryClient = useQueryClient()
+  const userId = useAuthStore((s) => s.user?.id)
+  return useMutation({
+    mutationFn: restaurantApi.resubmit,
+    onSuccess: (restaurant) => {
+      queryClient.setQueryData(restaurantKeys.mine(userId), restaurant)
+    },
+  })
+}

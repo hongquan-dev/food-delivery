@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["note"],
+  "additionalProperties": false,
+  "properties": {
+    "note": { "type": ["string", "null"] }
+  }
+}

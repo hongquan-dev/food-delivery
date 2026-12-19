@@ -1,9 +1,20 @@
-import { ClipboardList, Clock, ListOrdered, MapPin, UtensilsCrossed } from 'lucide-react'
+import {
+  CircleAlert,
+  ClipboardList,
+  Clock,
+  EyeOff,
+  ListOrdered,
+  MapPin,
+  UtensilsCrossed,
+  type LucideIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ResubmitRestaurantForm } from '@/features/merchant/components/resubmit-restaurant-form'
 import { RestaurantStatusBadge } from '@/features/merchant/components/restaurant-status-badge'
 import type { RestaurantDto } from '@/features/merchant/types'
-import { formatDate, formatPhone } from '@/lib/format'
+import { formatDate, formatDateTime, formatPhone } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 const soon = (feature: string) => () => toast.info(`${feature} đang được xây dựng`)
 
@@ -28,7 +39,10 @@ const NEXT_STEPS = [
   },
 ]
 
-/** Chủ quán đã có quán: tên và trạng thái quán, việc nên làm tiếp, thông tin đã khai báo. */
+/**
+ * Chủ quán đã có quán: tên và trạng thái quán, việc nên làm tiếp, thông tin đã khai báo. Quán bị từ chối thì thay
+ * phần dưới bằng lý do của Ăn Gì và form sửa để gửi duyệt lại.
+ */
 export function RestaurantOverview({ restaurant }: { restaurant: RestaurantDto }) {
   return (
     <div>
@@ -53,6 +67,93 @@ export function RestaurantOverview({ restaurant }: { restaurant: RestaurantDto }
         </p>
       )}
 
+      {restaurant.status === 'SUSPENDED' && (
+        <ReviewNotice
+          className="mt-4"
+          icon={EyeOff}
+          title="Quán đang tạm ẩn với khách"
+          note={restaurant.reviewNote}
+          reviewedAt={restaurant.reviewedAt}
+        >
+          Ăn Gì sẽ mở lại quán khi vấn đề dưới đây đã được khắc phục.
+        </ReviewNotice>
+      )}
+
+      {restaurant.status === 'REJECTED' ? (
+        <RejectedSection restaurant={restaurant} />
+      ) : (
+        <OverviewSections restaurant={restaurant} />
+      )}
+    </div>
+  )
+}
+
+// Quán bị từ chối: lý do bên trái để đối chiếu, form sửa bên phải; trên di động lý do đứng trước form
+function RejectedSection({ restaurant }: { restaurant: RestaurantDto }) {
+  return (
+    <div className="mt-4 grid items-start gap-8 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-14">
+      <ReviewNotice
+        icon={CircleAlert}
+        title="Ăn Gì chưa duyệt quán của bạn"
+        note={restaurant.reviewNote}
+        reviewedAt={restaurant.reviewedAt}
+      >
+        Sửa thông tin theo lý do dưới đây rồi gửi duyệt lại. Quán chưa hiện với khách cho tới khi
+        được duyệt.
+      </ReviewNotice>
+      <section aria-labelledby="resubmit-title">
+        <h2 id="resubmit-title" className="text-2xl font-bold sm:text-[28px]">
+          Sửa thông tin quán
+        </h2>
+        <div className="mt-5">
+          <ResubmitRestaurantForm restaurant={restaurant} />
+        </div>
+      </section>
+    </div>
+  )
+}
+
+// Lý do admin ghi khi từ chối hoặc tạm ẩn, kèm thời điểm quyết định
+function ReviewNotice({
+  icon: Icon,
+  title,
+  note,
+  reviewedAt,
+  children,
+  className,
+}: {
+  icon: LucideIcon
+  title: string
+  note: string | null
+  reviewedAt: string | null
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <section className={cn('rounded-xl bg-secondary px-4 py-4 text-sm sm:px-5', className)}>
+      <h2 className="flex items-start gap-2.5 font-sans text-base font-semibold tracking-normal">
+        <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        {title}
+      </h2>
+      <p className="mt-1.5 pl-6.5 text-muted-foreground">{children}</p>
+      {note && (
+        <figure className="mt-4 ml-6.5 border-l-2 border-primary pl-3">
+          <blockquote className="wrap-break-word whitespace-pre-line">{note}</blockquote>
+          {reviewedAt && (
+            <figcaption className="mt-1.5 text-xs text-muted-foreground">
+              Ăn Gì ghi lúc {formatDateTime(reviewedAt)}
+            </figcaption>
+          )}
+        </figure>
+      )}
+    </section>
+  )
+}
+
+// Quán chưa bị từ chối: việc nên làm tiếp và thông tin đã khai báo
+function OverviewSections({ restaurant }: { restaurant: RestaurantDto }) {
+  return (
+    <>
       <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section aria-labelledby="next-steps-title">
           <h2 id="next-steps-title" className="text-2xl font-bold sm:text-[28px]">
@@ -94,7 +195,7 @@ export function RestaurantOverview({ restaurant }: { restaurant: RestaurantDto }
           </dl>
         </section>
       </div>
-    </div>
+    </>
   )
 }
 

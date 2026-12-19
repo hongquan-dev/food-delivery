@@ -25,8 +25,12 @@ export function adminErrorMessage(error: unknown) {
   switch (apiError.code) {
     case 'INVALID_STATUS_TRANSITION':
       return 'Trạng thái đã thay đổi trước đó. Tải lại danh sách để xem trạng thái mới.'
-    case 'VALIDATION_ERROR':
-      return 'Cần nhập lý do trước khi xác nhận.'
+    case 'RESTAURANT_NOT_FOUND':
+      return 'Không còn tìm thấy quán này. Tải lại danh sách để xem dữ liệu mới.'
+    case 'INVALID_REVIEW_NOTE':
+      return 'Lý do cần có nội dung và tối đa 1.000 ký tự.'
+    case 'ACCESS_DENIED':
+      return 'Tài khoản này không có quyền quản trị.'
     case 'CANNOT_LOCK_ADMIN':
       return 'Không khoá được tài khoản quản trị viên.'
     case 'NETWORK_ERROR':

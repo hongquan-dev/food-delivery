@@ -129,18 +129,30 @@ SQL đăng nhập lại thì `GET /auth/me` trả `"role": "RESTAURANT_OWNER"`.
 
 ---
 
-## Việc tiếp theo: admin duyệt quán (chưa làm)
+## Phần F: Admin duyệt quán
 
-Database đã sẵn sàng từ `V2__add_restaurant_review.sql`: `status` có `REJECTED`, cột `review_note`, `submitted_at`,
-`reviewed_at`, `reviewed_by` trong `restaurants`, bảng lịch sử `restaurant_reviews`. Khi làm phần duyệt:
+Database có sẵn từ `V2__add_restaurant_review.sql`. Quyết định đã chốt:
+
+- [x] **F-D1** Tạo quán là tự gửi duyệt (`PENDING`, ghi `SUBMITTED`); không có trạng thái nháp
+- [x] **F-D2** Chủ quán chỉ gửi lại khi bị từ chối: `POST /restaurant/restaurants/me/resubmit`, body như tạo quán,
+      `REJECTED` -> `PENDING`; trạng thái khác -> 409 `INVALID_STATUS_TRANSITION`
+- [x] **F-D3** Admin: `GET /restaurant/admin/restaurants?status=`, `POST /restaurant/admin/restaurants/{id}/approve`,
+      `/reject` (bắt buộc `note`), `/suspend` (bắt buộc `note`), `/reactivate`; sai sơ đồ -> 409
+      `INVALID_STATUS_TRANSITION`, không có quán -> 404 `RESTAURANT_NOT_FOUND`
+- [x] **F-D4** Mỗi bước khoá dòng quán (`SELECT ... FOR UPDATE`), ghi `reviewed_at`, `reviewed_by`, `review_note` và
+      một dòng `restaurant_reviews`, trong một transaction
+- [x] **F-D5** Bảng admin tạm hiện `ownerUserId`; tên chủ quán lấy qua gRPC từ auth-service làm sau
+- [x] `EntityType.RESTAURANT_REVIEW` (mã 7, `common-id-lib`), entity `RestaurantReview`, `ReviewAction`
+- [x] `RestaurantDto` trả `reviewNote`, `submittedAt`, `reviewedAt`; frontend thêm `REJECTED`, lý do và form gửi lại ở
+      `/merchant`, trang `/admin/restaurants` gọi API thật
+
+**Kiểm tra:** unit test restaurant-service pass; end-to-end qua `http://localhost:8000` với `owner01` / `admin01`.
+
+## Việc tiếp theo
 
 - [ ] Tài khoản admin đầu tiên (đề xuất: tạo lúc auth-service khởi động từ biến môi trường)
-- [ ] `EntityType` mới cho ID của `restaurant_reviews` (`common-id-lib`, mã chưa dùng), entity `RestaurantReview`
-- [ ] Chủ quán: `PUT /restaurant/restaurants/me` sửa và gửi lại (`REJECTED` -> `PENDING`, cập nhật `submitted_at`,
-      ghi `SUBMITTED` vào lịch sử); sửa thông tin cần xác minh khi `ACTIVE` thì cũng quay về `PENDING`
-- [ ] Admin: danh sách theo trạng thái, `/approve`, `/reject` (bắt buộc lý do), `/suspend` (bắt buộc lý do),
-      `/reactivate`; chỉ chuyển theo đúng sơ đồ, sai thì 409 `INVALID_STATUS_TRANSITION`; mỗi lần ghi `reviewed_at`,
-      `reviewed_by` và một dòng `restaurant_reviews`
-- [ ] `RestaurantDto` trả `reviewNote`; frontend thêm `REJECTED` vào `RestaurantStatus` và `RestaurantStatusBadge`
-      (hiện thiếu, nhận `REJECTED` sẽ lỗi), hiện lý do và form sửa ở `/merchant`
+- [ ] Tên chủ quán trong trang admin: gRPC `GetUser` của auth-service (`docs/grpc-conventions.md`)
+- [ ] Sửa thông tin quán khi `PENDING` / `ACTIVE` (sửa thông tin cần xác minh khi `ACTIVE` thì quay về `PENDING`)
+- [ ] Xem lịch sử duyệt của một quán (`restaurant_reviews`) trên trang admin
+- [ ] Phân trang danh sách quán của admin khi số quán lớn
 - [ ] Làm hồ sơ tài xế ở delivery-service theo cùng mô hình

@@ -1,0 +1,6 @@
+curl --location 'http://localhost:8080/restaurant/admin/restaurants/17939522302001/suspend' \
+--header 'Content-Type: application/json' \
+--header 'Cookie: access_token=PASTE_ACCESS_TOKEN' \
+--data-raw '{
+    "note": "Nhiều đơn bị huỷ vì quán báo hết món"
+}'

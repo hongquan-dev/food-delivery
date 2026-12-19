@@ -52,6 +52,7 @@ export const restaurantMock = {
       throw new ApiError(409, 'RESTAURANT_ALREADY_EXISTS', 'This account already has a restaurant')
     }
 
+    const now = new Date().toISOString()
     const restaurant: RestaurantDto = {
       id: Date.now(),
       ownerUserId: owner.id,
@@ -60,7 +61,44 @@ export const restaurantMock = {
       phoneNumber: normalizePhone(body.phoneNumber),
       description: body.description?.trim() || null,
       status: 'PENDING',
-      createdAt: new Date().toISOString(),
+      reviewNote: null,
+      submittedAt: now,
+      reviewedAt: null,
+      createdAt: now,
+    }
+    localStorage.setItem(
+      RESTAURANTS_KEY,
+      JSON.stringify({ ...restaurants, [owner.id]: restaurant }),
+    )
+    return restaurant
+  },
+
+  /** Chỉ quán `REJECTED` gửi lại được, như `RestaurantService.resubmit`; mock không tự từ chối quán nào. */
+  async resubmit(body: CreateRestaurantRequest): Promise<RestaurantDto> {
+    await mockLatency(500, 900)
+    const owner = await currentOwner()
+    const restaurants = loadRestaurants()
+    const current = restaurants[owner.id]
+    if (!current) {
+      throw new ApiError(404, 'RESTAURANT_NOT_FOUND', 'This account has no restaurant yet')
+    }
+    if (current.status !== 'REJECTED') {
+      throw new ApiError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        'Only a rejected restaurant can be resubmitted',
+      )
+    }
+
+    const restaurant: RestaurantDto = {
+      ...current,
+      name: body.name.trim(),
+      address: body.address.trim(),
+      phoneNumber: normalizePhone(body.phoneNumber),
+      description: body.description?.trim() || null,
+      status: 'PENDING',
+      reviewNote: null,
+      submittedAt: new Date().toISOString(),
     }
     localStorage.setItem(
       RESTAURANTS_KEY,

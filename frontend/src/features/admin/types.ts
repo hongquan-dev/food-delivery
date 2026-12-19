@@ -1,8 +1,8 @@
 import type { UserDto } from '@/features/auth/types'
 
 /*
- * Kiểu dữ liệu của trang quản trị. Backend chưa có API admin, nên đây là hình dạng dự kiến; khi có API thật thì sửa
- * cho khớp DTO của backend. Trạng thái quán theo `backend/docs/restaurant-role-checklist.md` (đã có `REJECTED`).
+ * Kiểu dữ liệu của trang quản trị. Quán (`AdminRestaurant`) khớp `RestaurantDto` của fd-restaurant-service; các kiểu
+ * còn lại là hình dạng dự kiến cho tới khi backend có API, khi đó sửa cho khớp DTO.
  */
 
 export type AdminRestaurantStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED'
@@ -10,17 +10,17 @@ export type AdminRestaurantStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPEND
 /** Hành động duyệt quán; `reject` và `suspend` bắt buộc có lý do. */
 export type RestaurantReviewAction = 'approve' | 'reject' | 'suspend' | 'reactivate'
 
+/** Khớp `RestaurantDto` của fd-restaurant-service. Tên chủ quán chưa có: cần gRPC sang auth-service. */
 export interface AdminRestaurant {
   id: number
   ownerUserId: number
-  ownerUsername: string
   name: string
   address: string
   /** Dạng `+84xxxxxxxxx` */
   phoneNumber: string
   description: string | null
   status: AdminRestaurantStatus
-  /** Lý do của lần từ chối / tạm ẩn gần nhất */
+  /** Lý do của lần từ chối / tạm ẩn gần nhất; `null` khi quán đang chờ duyệt hoặc đang mở bán */
   reviewNote: string | null
   submittedAt: string
   reviewedAt: string | null

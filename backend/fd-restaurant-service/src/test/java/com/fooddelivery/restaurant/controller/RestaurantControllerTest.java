@@ -25,7 +25,8 @@ import static org.mockito.Mockito.when;
 class RestaurantControllerTest {
 
     private static final RestaurantDto RESTAURANT = new RestaurantDto(17939522302001L, 17939522301001L, "Phở Hà Nội",
-            "12 Lý Thái Tổ", "+84912345678", null, "PENDING", LocalDateTime.parse("2026-11-26T10:00:00"));
+            "12 Lý Thái Tổ", "+84912345678", null, "PENDING", null, LocalDateTime.parse("2026-11-26T10:00:00"), null,
+            LocalDateTime.parse("2026-11-26T10:00:00"));
 
     private final RestaurantService restaurantService = mock(RestaurantService.class);
     private final RestaurantController controller = new RestaurantController(restaurantService);
@@ -54,6 +55,22 @@ class RestaurantControllerTest {
 
         ResponseEntity<ApiResponse<RestaurantDto>> response =
                 controller.findMine(new ApiRequest(servletRequest, Map.of(), ""));
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody().data()).isEqualTo(RESTAURANT);
+    }
+
+    @Test
+    void resubmitPassesTheCallerAndTheBodyAndReturnsOk() {
+        CreateRestaurantRequest body = new CreateRestaurantRequest("Phở Hà Nội", "34 Hàng Bông", "0912345678",
+                null);
+        when(restaurantService.resubmit(17939522301001L, body)).thenReturn(RESTAURANT);
+        MockHttpServletRequest servletRequest = new MockHttpServletRequest("POST",
+                "/restaurant/restaurants/me/resubmit");
+        servletRequest.addHeader("X-User-Id", "17939522301001");
+
+        ResponseEntity<ApiResponse<RestaurantDto>> response = controller.resubmit(new ApiRequest(servletRequest,
+                Map.of(), "{\"name\":\"Phở Hà Nội\",\"address\":\"34 Hàng Bông\",\"phoneNumber\":\"0912345678\"}"));
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody().data()).isEqualTo(RESTAURANT);

@@ -5,19 +5,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Form } from '@/components/ui/form'
 import { FormAlert } from '@/features/auth/components/form-alert'
 import { useAuthStore } from '@/features/auth/store/auth.store'
+import { RestaurantInfoFields } from '@/features/merchant/components/restaurant-info-fields'
 import { restaurantKeys, useCreateRestaurant } from '@/features/merchant/hooks/use-restaurant'
 import {
   createRestaurantSchema,
@@ -64,77 +55,7 @@ export function CreateRestaurantForm() {
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <FormAlert message={formError} />
 
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Tên quán</FormLabel>
-              <FormControl>
-                <Input autoComplete="organization" placeholder="vd: Phở Bát Đàn" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="address"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Địa chỉ</FormLabel>
-              <FormControl>
-                <Input
-                  autoComplete="street-address"
-                  placeholder="Số nhà, đường, phường, quận"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="phoneNumber"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Số điện thoại của quán</FormLabel>
-              <FormControl>
-                <Input
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="0912 345 678"
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>Ăn Gì và tài xế gọi số này khi cần xác nhận đơn.</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Giới thiệu quán</FormLabel>
-              <FormControl>
-                <Textarea
-                  rows={4}
-                  placeholder="Món nổi bật, giờ mở cửa, điều làm quán bạn khác biệt"
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>Không bắt buộc, tối đa 1.000 ký tự.</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <RestaurantInfoFields control={form.control} />
 
         <Button type="submit" size="lg" className="w-full" disabled={create.isPending}>
           {create.isPending && <LoaderCircle className="animate-spin" aria-hidden />}

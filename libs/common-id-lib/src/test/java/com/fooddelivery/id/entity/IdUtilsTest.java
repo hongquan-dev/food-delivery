@@ -90,9 +90,9 @@ class IdUtilsTest {
         assertThatThrownBy(() -> IdUtils.decodeObjectTypeCode(id)).isInstanceOf(IllegalArgumentException.class);
     }
 
-    // 11th digit 0 and 7 are not EntityType codes. decodeTimestamp only checks the length, as its Javadoc says
+    // 11th digit 0 and 8 are not EntityType codes. decodeTimestamp only checks the length, as its Javadoc says
     @ParameterizedTest
-    @ValueSource(longs = {17290500000007L, 17290500007007L})
+    @ValueSource(longs = {17290500000007L, 17290500008007L})
     void typeDecodersRejectUnknownTypeDigit(long id) {
         assertThatThrownBy(() -> IdUtils.decodeObjectType(id)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> IdUtils.decodeObjectTypeCode(id)).isInstanceOf(IllegalArgumentException.class);

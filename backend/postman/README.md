@@ -9,13 +9,18 @@ postman/
 │                            POST_auth_logout.txt, GET_auth_.well-known_jwks.json.txt
 ├── fd-order-service/        GET_order_health.txt
 ├── fd-restaurant-service/   GET_restaurant_health.txt, POST_restaurant_restaurants.txt,
-│                            GET_restaurant_restaurants_me.txt
+│                            GET_restaurant_restaurants_me.txt, POST_restaurant_restaurants_me_resubmit.txt,
+│                            GET_restaurant_admin_restaurants.txt,
+│                            POST_restaurant_admin_restaurants_{id}_approve.txt (và _reject, _suspend, _reactivate)
 ├── fd-delivery-service/     GET_delivery_health.txt
 └── fd-chat-service/         GET_chat_health.txt
 ```
 
 **Tên file:** method viết hoa + path của API, `/` đổi thành `_` vì tên file không được chứa `/`, vd.
 `POST /auth/login` → `POST_auth_login.txt`, `GET /auth/.well-known/jwks.json` → `GET_auth_.well-known_jwks.json.txt`.
+
+Biến trong path giữ nguyên như trong `api-routes.xml`, vd. `POST /restaurant/admin/restaurants/{id}/approve` →
+`POST_restaurant_admin_restaurants_{id}_approve.txt`.
 
 **Dùng với Postman:** mở file, chọn hết (Ctrl+A), copy, dán vào thanh URL của một request mới. Postman tự chuyển
 thành request đủ method, header, body.
@@ -27,6 +32,7 @@ thành request đủ method, header, body.
 | `PASTE_ACCESS_TOKEN` | Cookie `access_token` nhận được khi login |
 | `PASTE_REFRESH_TOKEN` | Cookie `refresh_token` nhận được khi login |
 | `17939522301001` | ID thật của một user |
+| `17939522302001` | ID thật của một nhà hàng (`id` trong kết quả `GET_restaurant_admin_restaurants.txt`) |
 | `quan.nguyen`, `Abc@12345`, `quan.nguyen@example.com`, `0912345678` | Tài khoản muốn đăng ký / đăng nhập |
 | `Phở Hà Nội`, `12 Lý Thái Tổ, Hoàn Kiếm, Hà Nội` | Thông tin nhà hàng muốn tạo |
 
@@ -37,7 +43,7 @@ gateway (delivery, chat) gọi thẳng cổng của service, chỉ được từ
 `127.0.0.1`). Không có API HTTP nội bộ: service gọi nhau chỉ qua gRPC.
 
 **Tài khoản có role khác `CUSTOMER`:** đăng ký luôn ra `CUSTOMER`, chưa có API cấp role. Để thử API của chủ quán
-(`POST_restaurant_restaurants.txt`), đăng ký một tài khoản bằng `POST_auth_register.txt`, đổi role trong database
+(`POST_restaurant_restaurants.txt`) hay của admin (`*_restaurant_admin_*.txt`, role `ADMIN`), đăng ký một tài khoản bằng `POST_auth_register.txt`, đổi role trong database
 `FD_auth_db`, rồi **đăng nhập lại** (token cũ vẫn mang role cũ):
 
 ```sql

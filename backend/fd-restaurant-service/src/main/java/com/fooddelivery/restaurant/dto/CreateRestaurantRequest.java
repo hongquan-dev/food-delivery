@@ -3,11 +3,12 @@ package com.fooddelivery.restaurant.dto;
 import java.util.regex.Pattern;
 
 /**
- * Body of {@code POST /restaurant/restaurants}, read with {@code request.getBody(CreateRestaurantRequest.class)}.
+ * Body of {@code POST /restaurant/restaurants} and of {@code POST /restaurant/restaurants/me/resubmit} (the corrected
+ * info of a rejected restaurant), read with {@code request.getBody(CreateRestaurantRequest.class)}.
  *
  * <p>Checked in three steps: structure by {@code schemas/create-restaurant.json}, required fields and format by
- * {@code RestaurantValidator.validateCreate}, one restaurant per owner by {@code RestaurantService.create}. The owner
- * is not part of the body: it is the caller, from the {@code X-User-Id} header.
+ * {@code RestaurantValidator}, rules that need the database (one restaurant per owner, current status) by
+ * {@code RestaurantService}. The owner is not part of the body: it is the caller, from the {@code X-User-Id} header.
  *
  * @param name        2-100 characters once trimmed
  * @param address     5-255 characters once trimmed

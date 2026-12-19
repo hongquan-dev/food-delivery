@@ -16,7 +16,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 101,
     ownerUserId: 21,
-    ownerUsername: 'banhcuon.ba.hoanh',
     name: 'Bánh cuốn Bà Hoành',
     address: '66 Tô Hiến Thành, Hai Bà Trưng, Hà Nội',
     phoneNumber: '+84904112233',
@@ -30,7 +29,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 102,
     ownerUserId: 22,
-    ownerUsername: 'com.tam.ut.lan',
     name: 'Cơm tấm Út Lan',
     address: '18 Nguyễn Trãi, Quận 1, TP. Hồ Chí Minh',
     phoneNumber: '+84938221100',
@@ -44,7 +42,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 103,
     ownerUserId: 23,
-    ownerUsername: 'bun.cha.huong.lien',
     name: 'Bún chả Hương Liên 2',
     address: '24 Lê Văn Hưu, Hai Bà Trưng, Hà Nội',
     phoneNumber: '+84983445566',
@@ -58,7 +55,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 104,
     ownerUserId: 24,
-    ownerUsername: 'tra.sua.may',
     name: 'Trà sữa Mây',
     address: '102 Cầu Giấy, Cầu Giấy, Hà Nội',
     phoneNumber: '+84977889900',
@@ -72,7 +68,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 105,
     ownerUserId: 25,
-    ownerUsername: 'pho.thin.13',
     name: 'Phở Thìn 13 Lò Đúc',
     address: '13 Lò Đúc, Hai Bà Trưng, Hà Nội',
     phoneNumber: '+84912003344',
@@ -86,7 +81,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 106,
     ownerUserId: 26,
-    ownerUsername: 'banh.mi.hoi.an',
     name: 'Bánh mì Phượng Hội An',
     address: '2B Phan Châu Trinh, Hội An, Quảng Nam',
     phoneNumber: '+84935667788',
@@ -100,7 +94,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 107,
     ownerUserId: 27,
-    ownerUsername: 'lau.de.88',
     name: 'Lẩu dê 88',
     address: '88 Trần Khát Chân, Hai Bà Trưng, Hà Nội',
     phoneNumber: '+84966554433',
@@ -114,7 +107,6 @@ export const seedAdminRestaurants: AdminRestaurant[] = [
   {
     id: 108,
     ownerUserId: 28,
-    ownerUsername: 'oc.dao.co.ba',
     name: 'Ốc đảo Cô Ba',
     address: '212 Xóm Chiếu, Quận 4, TP. Hồ Chí Minh',
     phoneNumber: '+84909998877',

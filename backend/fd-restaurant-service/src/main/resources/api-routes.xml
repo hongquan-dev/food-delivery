@@ -24,4 +24,61 @@
         <roles>RESTAURANT_OWNER</roles>
         <controller>com.fooddelivery.restaurant.controller.RestaurantController</controller>
     </route>
+
+    <!-- Owner resends the rejected restaurant with corrected info: rules as creation; service 409 if not REJECTED -->
+    <route>
+        <method>POST</method>
+        <path>/restaurant/restaurants/me/resubmit</path>
+        <roles>RESTAURANT_OWNER</roles>
+        <schema>schemas/create-restaurant.json</schema>
+        <validator>com.fooddelivery.restaurant.validation.RestaurantValidator.validateResubmit</validator>
+        <controller>com.fooddelivery.restaurant.controller.RestaurantController</controller>
+    </route>
+
+    <!-- Admin review queue, optional ?status= checked by the validator; RestaurantReviewService lists oldest first -->
+    <route>
+        <method>GET</method>
+        <path>/restaurant/admin/restaurants</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.restaurant.validation.AdminRestaurantValidator.validateList</validator>
+        <controller>com.fooddelivery.restaurant.controller.AdminRestaurantController</controller>
+    </route>
+
+    <!-- Admin approves a restaurant, no body: validator checks the ID, RestaurantReviewService PENDING -> ACTIVE -->
+    <route>
+        <method>POST</method>
+        <path>/restaurant/admin/restaurants/{id}/approve</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.restaurant.validation.AdminRestaurantValidator.validateDecision</validator>
+        <controller>com.fooddelivery.restaurant.controller.AdminRestaurantController</controller>
+    </route>
+
+    <!-- Admin rejects a restaurant: schema note, validator ID and reason, RestaurantReviewService PENDING -> REJECTED -->
+    <route>
+        <method>POST</method>
+        <path>/restaurant/admin/restaurants/{id}/reject</path>
+        <roles>ADMIN</roles>
+        <schema>schemas/review-note.json</schema>
+        <validator>com.fooddelivery.restaurant.validation.AdminRestaurantValidator.validateDecisionWithNote</validator>
+        <controller>com.fooddelivery.restaurant.controller.AdminRestaurantController</controller>
+    </route>
+
+    <!-- Admin suspends a restaurant: schema note, validator ID and reason, RestaurantReviewService ACTIVE -> SUSPENDED -->
+    <route>
+        <method>POST</method>
+        <path>/restaurant/admin/restaurants/{id}/suspend</path>
+        <roles>ADMIN</roles>
+        <schema>schemas/review-note.json</schema>
+        <validator>com.fooddelivery.restaurant.validation.AdminRestaurantValidator.validateDecisionWithNote</validator>
+        <controller>com.fooddelivery.restaurant.controller.AdminRestaurantController</controller>
+    </route>
+
+    <!-- Admin reactivates a restaurant, no body: validator checks the ID, RestaurantReviewService SUSPENDED -> ACTIVE -->
+    <route>
+        <method>POST</method>
+        <path>/restaurant/admin/restaurants/{id}/reactivate</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.restaurant.validation.AdminRestaurantValidator.validateDecision</validator>
+        <controller>com.fooddelivery.restaurant.controller.AdminRestaurantController</controller>
+    </route>
 </routes>

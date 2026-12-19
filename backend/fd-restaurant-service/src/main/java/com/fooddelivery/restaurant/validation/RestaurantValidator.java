@@ -43,6 +43,21 @@ public class RestaurantValidator {
      * @param request the request, with a JSON body
      */
     public void validateCreate(ApiRequest request) {
+        checkInfo(request);
+    }
+
+    /**
+     * Validator of {@code POST /restaurant/restaurants/me/resubmit}: the corrected info of a rejected restaurant, with
+     * the same body, schema and rules as {@link #validateCreate}.
+     *
+     * @param request the request, with a JSON body
+     */
+    public void validateResubmit(ApiRequest request) {
+        checkInfo(request);
+    }
+
+    // Rules shared by creation and resubmission; throws 400 INVALID_RESTAURANT_INFO with every invalid field
+    private static void checkInfo(ApiRequest request) {
         CreateRestaurantRequest body = request.getBody(CreateRestaurantRequest.class).normalized();
         log.info("[VALIDATE] [{}] {} | userId={}, name={}", request.getMethod(), request.getPath(),
                 request.getUserId(), body.name());

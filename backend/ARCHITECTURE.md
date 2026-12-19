@@ -20,7 +20,8 @@ Thư viện dùng chung `food-delivery-libs` nằm ở thư mục `../libs`, cù
 [../libs/ARCHITECTURE.md](../libs/ARCHITECTURE.md)), cài vào `~/.m2` trước khi build backend.
 
 Trạng thái hiện tại: gateway và auth-service đã có chức năng (đăng ký, đăng nhập, phiên, kiểm tra token ở gateway).
-Restaurant-service có API đầu tiên (chủ quán tạo nhà hàng, giới hạn theo role). Order, delivery, chat mới chỉ có
+Restaurant-service: chủ quán tạo quán (tự gửi duyệt) và gửi duyệt lại sau khi bị từ chối; admin duyệt, từ chối,
+tạm ẩn, mở lại quán (giới hạn theo role, mỗi bước ghi lịch sử). Order, delivery, chat mới chỉ có
 health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
 dùng chung, sẵn cho API gRPC đầu tiên.
 
@@ -50,7 +51,7 @@ food-delivery-libs (~/.m2)
 | `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`; kiểm tra access token (`JwtAuth`) trước order và restaurant | - |
 | `fd-auth-service` | 8081 | Tài khoản, đăng nhập, phiên (refresh token), ký access token RS256, JWKS | `FD_auth_db` |
 | `fd-order-service` | 8083 | Đơn hàng (chưa có nghiệp vụ, chỉ có health check) | `FD_order_db` (chưa có bảng) |
-| `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo quán của mình), sau này món ăn, menu | `FD_restaurant_db` |
+| `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo, gửi duyệt lại; admin duyệt), sau này món ăn, menu | `FD_restaurant_db` |
 | `fd-delivery-service` | 8084 | Giao hàng (chưa có nghiệp vụ) | - |
 | `fd-chat-service` | 8085 | Chat (chưa có nghiệp vụ) | - |
 
@@ -187,18 +188,35 @@ Resource: `api-routes.xml` (1 API), `application.properties`.
 | Class | Package | Vai trò | Test |
 |---|---|---|---|
 | `RestaurantApplication` | (gốc) | Entry point | (không cần) |
-| `RestaurantController` | `controller` | `GET /restaurant/health`, `POST /restaurant/restaurants`, `GET /restaurant/restaurants/me` (chủ quán là người gọi, từ `X-User-Id`) | `RestaurantControllerTest` |
-| `RestaurantValidator` | `validation` | Validator của tạo quán: bắt buộc, độ dài, SĐT di động Việt Nam | `RestaurantValidatorTest` |
-| `RestaurantService` | `service` | Tạo quán `PENDING`, mỗi chủ quán một quán -> 409 `RESTAURANT_ALREADY_EXISTS`; quán của người gọi, chưa có -> 404 `RESTAURANT_NOT_FOUND` | `RestaurantServiceTest` |
+| `RestaurantController` | `controller` | API của chủ quán (người gọi, từ `X-User-Id`): `GET /restaurant/health`, `POST /restaurant/restaurants`, `GET /restaurant/restaurants/me`, `POST /restaurant/restaurants/me/resubmit` | `RestaurantControllerTest` |
+| `AdminRestaurantController` | `controller` | API của admin, `/restaurant/admin/restaurants`: `GET` (lọc `?status=`), `POST /{id}/approve`, `/{id}/reject`, `/{id}/suspend`, `/{id}/reactivate` | `AdminRestaurantControllerTest` |
+| `RestaurantValidator` | `validation` | Validator của tạo quán và gửi duyệt lại (cùng quy tắc): bắt buộc, độ dài, SĐT di động Việt Nam | `RestaurantValidatorTest` |
+| `AdminRestaurantValidator` | `validation` | Validator của API admin: tên trạng thái lọc, `{id}` là số dương, lý do bắt buộc (tối đa 1000 ký tự) | `AdminRestaurantValidatorTest` |
+| `RestaurantService` | `service` | Phía chủ quán: tạo quán `PENDING` (ghi `SUBMITTED`), mỗi chủ quán một quán -> 409 `RESTAURANT_ALREADY_EXISTS`; quán của người gọi, chưa có -> 404 `RESTAURANT_NOT_FOUND`; gửi duyệt lại `REJECTED` -> `PENDING`, trạng thái khác -> 409 `INVALID_STATUS_TRANSITION` | `RestaurantServiceTest` |
+| `RestaurantReviewService` | `service` | Phía admin: danh sách theo trạng thái (chờ lâu nhất trước); duyệt, từ chối, tạm ẩn, mở lại theo sơ đồ trạng thái, sai sơ đồ -> 409 `INVALID_STATUS_TRANSITION`; khoá dòng, ghi người duyệt và lịch sử | `RestaurantReviewServiceTest` |
+| `ClockConfig` | `config` | Bean `Clock` cho `submitted_at`, `reviewed_at` (test dùng clock cố định) | (bean) |
 | `Restaurant` | `common.model` | Entity bảng `restaurants`, gồm cả cột duyệt (`review_note`, `submitted_at`, `reviewed_at`, `reviewed_by`) | (entity) |
 | `RestaurantStatus` | `common.model` | `PENDING` (chờ duyệt), `ACTIVE`, `REJECTED` (bị từ chối, có lý do), `SUSPENDED` | (enum) |
-| `RestaurantRepository` | `repository` | JPA `restaurants` | (Spring Data) |
-| `CreateRestaurantRequest` | `dto` | Body `POST /restaurant/restaurants`; `normalized()` trim, SĐT về `+84` | `CreateRestaurantRequestTest` |
-| `RestaurantDto` | `dto` | Nhà hàng trả về client | (record) |
+| `RestaurantReview` | `common.model` | Entity bảng `restaurant_reviews`: một bước duyệt, chỉ thêm, không sửa, không xoá | (entity) |
+| `ReviewAction` | `common.model` | Bước duyệt: `SUBMITTED`, `APPROVED`, `REJECTED`, `SUSPENDED`, `REACTIVATED` | (enum) |
+| `RestaurantRepository` | `repository` | JPA `restaurants`; `findForUpdate...` khoá dòng (`SELECT ... FOR UPDATE`) khi đổi trạng thái | (Spring Data) |
+| `RestaurantReviewRepository` | `repository` | JPA `restaurant_reviews` | (Spring Data) |
+| `CreateRestaurantRequest` | `dto` | Body tạo quán và gửi duyệt lại; `normalized()` trim, SĐT về `+84` | `CreateRestaurantRequestTest` |
+| `ReviewNoteRequest` | `dto` | Body `reject`, `suspend` (`note`); `normalized()` trim | `ReviewNoteRequestTest` |
+| `RestaurantDto` | `dto` | Nhà hàng trả về chủ quán và admin, gồm `reviewNote`, `submittedAt`, `reviewedAt` | (record) |
 
-Resource: `api-routes.xml` (3 API), `schemas/create-restaurant.json`, `db/migration/V1__create_restaurants.sql`,
-`V2__add_restaurant_review.sql`,
-`application.properties`.
+Resource: `api-routes.xml` (9 API), `schemas/create-restaurant.json`, `schemas/review-note.json`,
+`db/migration/V1__create_restaurants.sql`, `V2__add_restaurant_review.sql`, `application.properties`.
+
+Sơ đồ trạng thái quán (mỗi bước một dòng `restaurant_reviews`):
+
+```
+tạo quán ──SUBMITTED──> PENDING ──approve──> ACTIVE ──suspend (lý do)──> SUSPENDED
+                          │  ▲                  ▲                            │
+           reject (lý do) │  │ resubmit         └─────────reactivate─────────┘
+                          ▼  │ (chủ quán)
+                        REJECTED
+```
 
 ### fd-delivery-service, fd-chat-service
 
@@ -290,9 +308,8 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
   user nằm ở database khác), `status` `CHECK` theo `RestaurantStatus`. V2 chuẩn bị cho việc admin duyệt quán: thêm
   `REJECTED` (bắt buộc có `review_note`), `submitted_at`, `reviewed_at` / `reviewed_by`, và bảng lịch sử
   `restaurant_reviews` (mỗi bước duyệt một dòng, không sửa, không xoá).
-- **Đã có trong database, chưa có code dùng** (làm khi có API duyệt quán, xem `docs/restaurant-role-checklist.md`):
-  cột duyệt chưa được API nào ghi; bảng `restaurant_reviews` chưa có entity, ID của nó cần một `EntityType` mới ở
-  `common-id-lib`.
+  Cột duyệt do `RestaurantService` (gửi duyệt) và `RestaurantReviewService` (quyết định của admin) ghi; ID của
+  `restaurant_reviews` là `EntityType.RESTAURANT_REVIEW` (mã 7).
 
 ---
 
@@ -326,8 +343,8 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
   `AuthCookies`; frontend dựa vào chúng.
 - **gRPC**: `.proto` đã commit chỉ thêm field mới, không đổi số/kiểu field cũ, field bỏ đi thì `reserved`; package có
   version (`fooddelivery.<service>.v1`). Lỗi nghiệp vụ trả trailer `error-code` (`GrpcMetadataKeys`).
-- **Mã lỗi** gửi client (`USER_ALREADY_EXISTS`, `TOKEN_EXPIRED`, `AUTH_UNAVAILABLE`...): client và service khác rẽ nhánh
-  theo chúng.
+- **Mã lỗi** gửi client (`USER_ALREADY_EXISTS`, `TOKEN_EXPIRED`, `AUTH_UNAVAILABLE`, `INVALID_STATUS_TRANSITION`...):
+  client và service khác rẽ nhánh theo chúng.
 - **Migration đã commit** không sửa, không xoá.
 
 ---

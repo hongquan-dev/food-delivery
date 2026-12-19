@@ -49,11 +49,12 @@ export function RestaurantReviewTable({ restaurants }: { restaurants: AdminResta
       ),
     },
     {
-      accessorKey: 'ownerUsername',
+      // Tạm hiện mã tài khoản chủ quán; tên chủ quán cần gRPC sang auth-service
+      accessorKey: 'ownerUserId',
       header: 'Chủ quán',
       cell: ({ row }) => (
         <CellStack
-          primary={row.original.ownerUsername}
+          primary={<span className="tabular-nums">Mã {row.original.ownerUserId}</span>}
           secondary={formatPhone(row.original.phoneNumber)}
         />
       ),

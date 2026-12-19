@@ -20,7 +20,8 @@ import {
 import { mockLatency } from '@/mocks/utils'
 
 /*
- * Giả lập API quản trị (backend chưa có). Dữ liệu giữ trong bộ nhớ: F5 là về dữ liệu ban đầu.
+ * Giả lập API quản trị. Phần quán dùng khi `VITE_USE_MOCK=true`, các phần khác luôn dùng vì backend chưa có API.
+ * Dữ liệu giữ trong bộ nhớ: F5 là về dữ liệu ban đầu.
  * Không kiểm tra role ở đây vì admin đăng nhập bằng backend thật; `RoleRoute` đã chặn role khác ở phía giao diện.
  */
 const db = {
@@ -31,7 +32,7 @@ const db = {
   promotions: structuredClone(seedAdminPromotions),
 }
 
-/** Sơ đồ chuyển trạng thái quán, theo `backend/docs/restaurant-role-checklist.md` */
+/** Sơ đồ chuyển trạng thái quán, giống `RestaurantReviewService` của backend */
 const RESTAURANT_TRANSITIONS: Record<
   RestaurantReviewAction,
   { from: AdminRestaurantStatus; to: AdminRestaurantStatus; needsNote: boolean }
@@ -48,10 +49,11 @@ function find<T extends { id: number }>(rows: T[], id: number, code: string): T 
   return row
 }
 
+// Mã lỗi giống AdminRestaurantValidator của backend
 function requireNote(note: string | undefined) {
   const trimmed = note?.trim()
   if (!trimmed) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Reason is required', [
+    throw new ApiError(400, 'INVALID_REVIEW_NOTE', 'Reason is required', [
       { field: 'note', message: 'Nhập lý do' },
     ])
   }

@@ -43,8 +43,8 @@ public class Restaurant {
     @Column(name = "status", nullable = false, length = 32)
     private RestaurantStatus status;
 
-    // Reason of the last admin decision, shown to the owner; required while REJECTED (ck_restaurants_rejected_note),
-    // null otherwise until the review APIs exist
+    // Reason of the last rejection or suspension, shown to the owner; required while REJECTED
+    // (ck_restaurants_rejected_note), cleared by approval, reactivation and resubmission (the history keeps it)
     @Column(name = "review_note", length = 1000)
     private String reviewNote;
 
