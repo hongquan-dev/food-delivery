@@ -16,9 +16,11 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { FormAlert } from '@/features/auth/components/form-alert'
+import { LegalDialog } from '@/features/auth/components/legal-dialog'
 import { PasswordInput } from '@/features/auth/components/password-input'
 import { PasswordStrength } from '@/features/auth/components/password-strength'
 import { useLogin, useRegister } from '@/features/auth/hooks/use-auth'
+import type { LegalDoc } from '@/features/auth/legal'
 import {
   registerSchema,
   type RegisterFormInput,
@@ -30,6 +32,7 @@ export function RegisterForm() {
   const register = useRegister()
   const login = useLogin()
   const [formError, setFormError] = useState<string | null>(null)
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null)
   const isSubmitting = register.isPending || login.isPending
 
   const form = useForm<RegisterFormInput, unknown, RegisterFormValues>({
@@ -62,7 +65,7 @@ export function RegisterForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-3 sm:space-y-4">
         <FormAlert message={formError} />
 
         <FormField
@@ -85,7 +88,7 @@ export function RegisterForm() {
           )}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <FormField
             control={form.control}
             name="email"
@@ -170,13 +173,8 @@ export function RegisterForm() {
                 </FormControl>
                 <FormLabel className="text-[13px] leading-snug font-normal text-muted-foreground">
                   Tôi đồng ý với{' '}
-                  <a href="#" className="font-medium text-foreground underline underline-offset-2">
-                    Điều khoản sử dụng
-                  </a>{' '}
-                  và{' '}
-                  <a href="#" className="font-medium text-foreground underline underline-offset-2">
-                    Chính sách bảo mật
-                  </a>
+                  <LegalLink onOpen={() => setLegalDoc('terms')}>Điều khoản sử dụng</LegalLink> và{' '}
+                  <LegalLink onOpen={() => setLegalDoc('privacy')}>Chính sách bảo mật</LegalLink>
                 </FormLabel>
               </div>
               <FormMessage />
@@ -189,6 +187,36 @@ export function RegisterForm() {
           {isSubmitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
         </Button>
       </form>
+
+      <LegalDialog
+        doc={legalDoc}
+        onDocChange={setLegalDoc}
+        onAccept={() => {
+          form.setValue('acceptTerms', true, { shouldValidate: true })
+          setLegalDoc(null)
+        }}
+      />
     </Form>
+  )
+}
+
+/**
+ * Link mở hộp thoại điều khoản, nằm trong nhãn của ô đồng ý.
+ * Ngoài thứ tự Tab: từ ô đồng ý Tab thẳng xuống nút "Tạo tài khoản".
+ * preventDefault để bấm vào link không đánh dấu/bỏ đánh dấu ô đồng ý.
+ */
+function LegalLink({ onOpen, children }: { onOpen: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      onClick={(e) => {
+        e.preventDefault()
+        onOpen()
+      }}
+      className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+    >
+      {children}
+    </button>
   )
 }

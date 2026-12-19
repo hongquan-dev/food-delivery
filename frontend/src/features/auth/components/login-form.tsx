@@ -53,7 +53,7 @@ export function LoginForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={onSubmit} noValidate className="space-y-5">
+      <form onSubmit={onSubmit} noValidate className="space-y-3 sm:space-y-5">
         <FormAlert message={formError ?? notice} tone={formError ? 'error' : 'info'} />
 
         <FormField
@@ -82,8 +82,10 @@ export function LoginForm() {
             <FormItem>
               <div className="flex items-center justify-between">
                 <FormLabel>Mật khẩu</FormLabel>
+                {/* Ngoài thứ tự Tab: từ ô tên đăng nhập Tab thẳng xuống ô mật khẩu */}
                 <button
                   type="button"
+                  tabIndex={-1}
                   onClick={() => toast.info('Khôi phục mật khẩu đang được xây dựng')}
                   className="text-[13px] font-medium text-primary hover:underline"
                 >

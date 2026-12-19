@@ -21,6 +21,15 @@ const clock = new Intl.DateTimeFormat('vi-VN', {
 /** Giờ địa phương có giây: "2026-11-13T03:18:08Z" -> "10:18:08" */
 export const formatClock = (value: string | number | Date) => clock.format(new Date(value))
 
+const time = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** Giờ phút địa phương, kiểu 24 giờ: "2026-11-13T14:05:00Z" -> "21:05" */
+export const formatTime = (value: string | number | Date) => time.format(new Date(value))
+
 const day = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 /** Ngày địa phương: "2026-11-26T15:53:46" -> "26/11/2026" */

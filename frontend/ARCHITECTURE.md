@@ -100,8 +100,8 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 
 | File | Vai trò |
 |---|---|
-| `ui/*` | Component shadcn/ui: `avatar`, `badge`, `button`, `checkbox`, `dropdown-menu`, `form`, `input`, `label`, `separator` (chưa dùng), `sheet`, `skeleton`, `sonner`, `textarea` |
-| `common/logo.tsx` | Logo "Ăn Gì", hai tông sáng/tối |
+| `ui/*` | Component shadcn/ui: `avatar`, `badge`, `button`, `checkbox`, `dialog`, `dropdown-menu`, `form`, `input`, `label`, `separator` (chưa dùng), `sheet`, `skeleton`, `sonner`, `textarea` |
+| `common/logo.tsx` | Logo HQ Food (huy hiệu "hq" + chữ "food"), hai tông sáng/tối |
 | `common/food-image.tsx` | Ảnh món/quán có nền tạm khi tải và hình thay thế khi lỗi |
 | `common/page-loader.tsx` | Màn chờ toàn trang (tải chunk, kiểm tra phiên) |
 | `common/data-table.tsx` | Bảng TanStack Table: sắp xếp, phân trang phía client; các trang admin dùng |
@@ -125,7 +125,9 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `components/login-form.tsx`, `register-form.tsx` | Form đăng nhập, đăng ký (đăng ký xong tự đăng nhập) |
 | `components/password-input.tsx`, `password-strength.tsx` | Ô mật khẩu ẩn/hiện, thanh độ mạnh mật khẩu |
 | `components/form-alert.tsx` | Thông báo lỗi chung phía trên form |
-| `components/auth-aside.tsx`, `order-tracking-card.tsx` | Phần minh hoạ bên cạnh form |
+| `components/legal-dialog.tsx`, `legal.ts` | Hộp thoại Điều khoản sử dụng / Chính sách bảo mật ở trang đăng ký ("Tôi đồng ý" đánh dấu ô đồng ý); nội dung minh hoạ |
+| `components/auth-aside.tsx`, `order-tracking-card.tsx` | Phần minh hoạ bên cạnh form: ảnh món, thẻ đơn đang giao |
+| `showcase.ts` | 8 món cho phần minh hoạ (ảnh, dòng món, nguồn ảnh CC BY để tra cứu); `pickShowcase()` bốc món, mã đơn `HQxxxx`, giờ nhận đơn mỗi lần mở trang |
 
 ### features/merchant (kênh nhà hàng)
 
@@ -194,6 +196,7 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `mocks/data/restaurants.ts`, `dishes.ts`, `categories.ts`, `promotions.ts`, `images.ts` | Quán, món, danh mục, voucher, ảnh Unsplash cho dữ liệu giả |
 | `mocks/utils.ts` | `mockLatency`, `ok()` dựng `ApiResponse`, `unsplash()` |
 | `assets/illustrations/empty-bag.svg` | Hình giỏ trống trong `cart-sheet` |
+| `assets/dishes/*.jpg` | Ảnh món Việt (Wikimedia Commons, vuông 900px) cho phần minh hoạ trang đăng nhập; nguồn và giấy phép ghi trong `features/auth/showcase.ts` |
 | `styles/globals.css` | Token màu, font, bo góc (CSS variables, `@theme inline` của Tailwind 4) |
 | `TECH-STACK.md` | Giải thích công nghệ dùng trong frontend |
 

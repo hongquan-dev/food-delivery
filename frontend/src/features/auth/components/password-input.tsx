@@ -14,8 +14,10 @@ export const PasswordInput = forwardRef<HTMLInputElement, React.ComponentProps<'
           className={cn('pr-11', className)}
           {...props}
         />
+        {/* Ngoài thứ tự Tab: từ ô mật khẩu Tab thẳng tới nút tiếp theo của form */}
         <button
           type="button"
+          tabIndex={-1}
           onClick={() => setVisible((v) => !v)}
           className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset"
           aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}

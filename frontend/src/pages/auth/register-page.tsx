@@ -11,13 +11,15 @@ export default function RegisterPage() {
           Lưu địa chỉ, theo dõi đơn và nhận ưu đãi riêng cho bạn.
         </p>
       </div>
-      <RegisterForm />
-      <p className="text-center text-sm text-muted-foreground">
-        Đã có tài khoản?{' '}
-        <Link to={paths.login} className="font-semibold text-primary hover:underline">
-          Đăng nhập
-        </Link>
-      </p>
+      <div className="space-y-3">
+        <RegisterForm />
+        <p className="text-center text-sm text-muted-foreground">
+          Đã có tài khoản?{' '}
+          <Link to={paths.login} className="font-semibold text-primary hover:underline">
+            Đăng nhập
+          </Link>
+        </p>
+      </div>
     </div>
   )
 }

@@ -1,18 +1,41 @@
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Bike, Check, ChefHat, House, Store } from 'lucide-react'
+import { formatTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-const STEPS = [
-  { icon: Store, label: 'Quán đã nhận đơn', time: '11:42' },
-  { icon: ChefHat, label: 'Món đã nấu xong', time: '11:51' },
+const COOK_MINUTES = 9
+const FINAL_STEP = 2
+
+const buildSteps = (acceptedAt: Date) => [
+  { icon: Store, label: 'Quán đã nhận đơn', time: formatTime(acceptedAt) },
+  {
+    icon: ChefHat,
+    label: 'Món đã nấu xong',
+    time: formatTime(acceptedAt.getTime() + COOK_MINUTES * 60_000),
+  },
   { icon: Bike, label: 'Tài xế đang giao tới bạn', time: 'Còn 8 phút' },
   { icon: House, label: 'Đã giao', time: '' },
 ]
-const FINAL_STEP = 2
+
+interface OrderTrackingCardProps {
+  /** Mã đơn, không có dấu # */
+  orderCode: string
+  /** Dòng món, vd "Phở bò tái nạm x2" */
+  dish: string
+  /** Lúc quán nhận đơn; món nấu xong sau đó 9 phút */
+  acceptedAt: Date
+  className?: string
+}
 
 /** Minh hoạ trang đăng nhập: một đơn hàng chạy qua các bước rồi dừng ở "đang giao" */
-export function OrderTrackingCard({ className }: { className?: string }) {
+export function OrderTrackingCard({
+  orderCode,
+  dish,
+  acceptedAt,
+  className,
+}: OrderTrackingCardProps) {
+  const steps = buildSteps(acceptedAt)
   const reduceMotion = useReducedMotion()
   const [active, setActive] = useState(reduceMotion ? FINAL_STEP : 0)
 
@@ -30,8 +53,8 @@ export function OrderTrackingCard({ className }: { className?: string }) {
       )}
     >
       <div className="mb-4 flex items-baseline justify-between">
-        <p className="font-display text-lg font-bold">Đơn #AG2611</p>
-        <p className="text-xs text-muted-foreground">Phở bò tái nạm x2</p>
+        <p className="font-display text-lg font-bold">Đơn #{orderCode}</p>
+        <p className="text-xs text-muted-foreground">{dish}</p>
       </div>
       <ol className="relative space-y-4">
         <span aria-hidden className="absolute top-3 bottom-3 left-[15px] w-0.5 bg-muted" />
@@ -39,11 +62,11 @@ export function OrderTrackingCard({ className }: { className?: string }) {
           aria-hidden
           className="absolute top-3 left-[15px] w-0.5 origin-top bg-primary"
           initial={false}
-          animate={{ height: `${(active / (STEPS.length - 1)) * 100}%` }}
+          animate={{ height: `${(active / (steps.length - 1)) * 100}%` }}
           transition={{ duration: 0.6, ease: 'easeInOut' }}
           style={{ maxHeight: 'calc(100% - 1.5rem)' }}
         />
-        {STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const done = i < active
           const current = i === active
           const Icon = done ? Check : step.icon
