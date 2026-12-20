@@ -28,8 +28,8 @@ dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` 
 topic `restaurant.events.v1`; notification-service nhận nó và tạo một thông báo cho mọi admin (chống trùng, payload
 hỏng sang DLT); quy ước ở `docs/kafka-conventions.md`. Notification-service có API cho admin qua gateway (danh sách
 theo cursor, số chưa đọc, chi tiết, đọc / chưa đọc / đọc hết, trạng thái đọc riêng từng người) và xoá thông báo cũ hơn
-90 ngày; WebSocket `/notification/ws` đẩy thông báo mới và thay đổi trạng thái đọc xuống admin đang mở trang (gọi thẳng
-cổng 8086, chưa có route ở gateway).
+90 ngày; WebSocket `/notification/ws` (qua gateway với `JwtAuth`) đẩy thông báo mới và thay đổi trạng thái đọc xuống
+admin đang mở trang.
 
 ---
 
@@ -62,7 +62,7 @@ food-delivery-libs (~/.m2)
 | `common-lib` | - | Không có code Java: gom dependency chung cho service Spring MVC (4 lib của `food-delivery-libs`, JPA, PostgreSQL, Flyway, Log4j2) và `log4j2-spring.xml` chung | - |
 | `fd-grpc-api` | - | Thư viện (jar), không chạy như service. Hợp đồng gRPC giữa service: file `.proto` trong `src/main/proto` (sinh code bằng `protobuf-maven-plugin`; hiện chưa có), `GrpcMetadataKeys`; và phần hỗ trợ gRPC dùng chung, tự đăng ký vào mọi service có gRPC server/client (`GrpcSupportAutoConfiguration`) | - |
 | `fd-event-api` | - | Thư viện (jar), không chạy như service. Hợp đồng sự kiện Kafka giữa service: tên topic (`Topics`), tên header (`EventHeaders`), envelope JSON (`EventEnvelope`), một record cho mỗi sự kiện, và cách đọc ghi JSON duy nhất (`EventJson`). Chỉ phụ thuộc Jackson (`optional`), không phụ thuộc Kafka hay Spring | - |
-| `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`, `/notification/**`; kiểm tra access token (`JwtAuth`) trước order, restaurant và notification | - |
+| `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`, `/notification/**` và WebSocket `/notification/ws`; kiểm tra access token (`JwtAuth`) trước order, restaurant và notification | - |
 | `fd-auth-service` | 8081 | Tài khoản, đăng nhập, phiên (refresh token), ký access token RS256, JWKS | `FD_auth_db` |
 | `fd-order-service` | 8083 | Đơn hàng (chưa có nghiệp vụ, chỉ có health check) | `FD_order_db` (chưa có bảng) |
 | `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo, gửi duyệt lại; admin duyệt), sau này món ăn, menu; phát sự kiện Kafka qua bảng outbox | `FD_restaurant_db` |
@@ -320,12 +320,18 @@ Chỉ có entry point và health check, chưa dùng `common-lib` hay API flow:
 Client ──> gateway :8080
             ├─ POST /auth/login, /auth/register  RateLimit: quá N request/IP/path -> 429 ──> auth :8081
             ├─ /auth/**   ───────────────────────────────────────────────> auth :8081
-            └─ /order/**, /restaurant/**, /notification/**
+            └─ /order/**, /restaurant/**, /notification/** (cả WebSocket /notification/ws)
                           JwtAuth: cookie access_token -> AccessTokenVerifier (key từ JwksKeyProvider)
                           sai/thiếu -> 401 UNAUTHENTICATED, hết hạn -> 401 TOKEN_EXPIRED, chưa có key -> 503
                           hợp lệ -> xoá X-User-Id/X-User-Role của client, gắn từ token
                           ──> order :8083 / restaurant :8082 / notification :8086
 ```
+
+WebSocket `/notification/ws` có route riêng `notification-ws-route` (`order=-1`, đích `services.notification.ws-url`)
+với cùng `JwtAuth`: handshake thiếu hoặc sai token bị gateway trả 401 trước khi nâng cấp. Gateway chuyển tiếp `Origin`
+nên notification vẫn kiểm tra origin; handshake bị notification từ chối (403: role, origin) tới client thành `101`
+rồi đóng ngay `1002`, vì gateway nâng cấp phía client trước khi nối tới notification. Close code của notification
+(`4001`, `1008`) tới client nguyên vẹn.
 
 Mọi request qua gateway có **request ID**: `RequestIdGlobalFilter` (chạy trước mọi filter) gắn `X-Request-Id` gửi
 xuống service và trả về client; `RequestIdFilter` (common-web-lib) đặt nó vào `ThreadContext` của service, log
@@ -399,7 +405,8 @@ Chỉ server gửi xuống, mọi thao tác của người dùng đi REST. Kết
 bị lỡ lúc mất kết nối không làm sai dữ liệu.
 
 ```
-handshake:  GET /notification/ws (Upgrade) -> Origin trong notification.ws.allowed-origins (lạ -> 403)
+handshake:  trình duyệt /api/notification/ws -> Vite hoặc nginx (bỏ /api) -> gateway (JwtAuth, 401)
+            -> GET /notification/ws (Upgrade) -> Origin trong notification.ws.allowed-origins (lạ -> 403)
             -> UserHandshakeInterceptor: X-User-Id / X-User-Role (thiếu -> 401, role không cho phép -> 403)
             -> NotificationSocketHandler -> SessionRegistry (quá 5 kết nối / user: đóng cái cũ nhất 1008)
 đẩy:        NotificationService (@Transactional) phát NotificationCreated / ReadStateChanged

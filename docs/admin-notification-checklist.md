@@ -437,37 +437,37 @@ Commit gợi ý: `feat(notification): add notification REST API for admins`
 
 ## Bước 10. WebSocket ở notification-service
 
-- [ ] `WebSocketProperties` (`notification.ws.*`): `allowed-origins` (lớp 1 `http://localhost:5173`; lớp 2
+- [x] `WebSocketProperties` (`notification.ws.*`): `allowed-origins` (lớp 1 `http://localhost:5173`; lớp 2
       `http://localhost:${FRONTEND_PORT:8000}`, giống `auth.allowed-origins`; compose truyền thêm `FRONTEND_PORT` cho
       notification), `allowed-roles=ADMIN`, `ping-interval=25s`, `max-lifetime=15m`,
       `max-sessions-per-user=5`, giới hạn thời gian gửi và bộ đệm (`send-time-limit=10s`, `send-buffer-size=512KB`)
       [D14]
-- [ ] `WebSocketConfig`: `/notification/ws`, Origin cho phép; thêm `/notification/ws` vào `api-flow.exclude-paths`
-- [ ] `UserHandshakeInterceptor`: đọc `X-User-Id`, `X-User-Role` vào session; thiếu -> 401, role không cho phép -> 403
-- [ ] `SessionRegistry`: session theo user và role; quá giới hạn thì đóng kết nối cũ nhất (`1008`)
-- [ ] `NotificationSocketHandler`: mở thì đăng ký (bọc `ConcurrentWebSocketSessionDecorator`); đóng thì gỡ; client
+- [x] `WebSocketConfig`: `/notification/ws`, Origin cho phép; thêm `/notification/ws` vào `api-flow.exclude-paths`
+- [x] `UserHandshakeInterceptor`: đọc `X-User-Id`, `X-User-Role` vào session; thiếu -> 401, role không cho phép -> 403
+- [x] `SessionRegistry`: session theo user và role; quá giới hạn thì đóng kết nối cũ nhất (`1008`)
+- [x] `NotificationSocketHandler`: mở thì đăng ký (bọc `ConcurrentWebSocketSessionDecorator`); đóng thì gỡ; client
       gửi tin thì bỏ qua [D13]
-- [ ] `NotificationPusher` [D15]: `@TransactionalEventListener(AFTER_COMMIT)`; `NotificationCreated` -> các session
+- [x] `NotificationPusher` [D15]: `@TransactionalEventListener(AFTER_COMMIT)`; `NotificationCreated` -> các session
       đúng role / user; `ReadStateChanged` -> các session của user đó; gửi lỗi thì gỡ session, không ném lỗi ra ngoài
-- [ ] `SocketHeartbeat`: `@Scheduled` gửi ping; đóng với `4001` các kết nối quá `max-lifetime` (dùng `Clock`), ở lần
+- [x] `SocketHeartbeat`: `@Scheduled` gửi ping; đóng với `4001` các kết nối quá `max-lifetime` (dùng `Clock`), ở lần
       chạy đầu tiên sau mốc đó (trễ tối đa một chu kỳ ping)
-- [ ] `SocketMessage`: `{"type":"NOTIFICATION_CREATED","notification":{...}}`, `{"type":"READ_STATE_CHANGED"}`
-- [ ] Test: interceptor (thiếu header, sai role, đúng), `SessionRegistryTest` (giới hạn, tìm theo role / user, gỡ),
+- [x] `SocketMessage`: `{"type":"NOTIFICATION_CREATED","notification":{...}}`, `{"type":"READ_STATE_CHANGED"}`
+- [x] Test: interceptor (thiếu header, sai role, đúng), `SessionRegistryTest` (giới hạn, tìm theo role / user, gỡ),
       `NotificationPusherTest` (đúng người nhận, một session lỗi không chặn session khác), `SocketHeartbeatTest`
       (`Clock` cố định), `WebSocketPropertiesTest`, `NotificationSocketHandlerTest` (đăng ký, đóng cái cũ nhất, gỡ)
-- [ ] `backend/ARCHITECTURE.md` (class, luồng WebSocket, hợp đồng tin và close code)
+- [x] `backend/ARCHITECTURE.md` (class, luồng WebSocket, hợp đồng tin và close code)
 
 **Kiểm tra** (gọi thẳng `:8086`, tự gắn header như gateway; công cụ `npx wscat`):
-- [ ] `./mvnw test -pl backend/fd-notification-service` pass
-- [ ] `wscat -c ws://localhost:8086/notification/ws -H "X-User-Id: <id admin>" -H "X-User-Role: ADMIN"
+- [x] `./mvnw test -pl backend/fd-notification-service` pass
+- [x] `wscat -c ws://localhost:8086/notification/ws -H "X-User-Id: <id admin>" -H "X-User-Role: ADMIN"
       -o http://localhost:5173 -P`: kết nối được, thấy ping mỗi ~25 giây
-- [ ] Tạo quán: wscat nhận `NOTIFICATION_CREATED` khoảng 1 giây sau
-- [ ] Đánh dấu đọc bằng REST với cùng user: kết nối nhận `READ_STATE_CHANGED`
-- [ ] Thiếu header -> 401; `X-User-Role: CUSTOMER` -> 403; Origin lạ -> 403
-- [ ] Mở 6 kết nối cùng user: kết nối đầu tiên bị đóng `1008`
-- [ ] Đặt tạm `max-lifetime=1m` (biến `NOTIFICATION_WS_MAXLIFETIME=1m`): kết nối bị đóng `4001` ở lần ping đầu tiên
+- [x] Tạo quán: wscat nhận `NOTIFICATION_CREATED` khoảng 1 giây sau
+- [x] Đánh dấu đọc bằng REST với cùng user: kết nối nhận `READ_STATE_CHANGED`
+- [x] Thiếu header -> 401; `X-User-Role: CUSTOMER` -> 403; Origin lạ -> 403
+- [x] Mở 6 kết nối cùng user: kết nối đầu tiên bị đóng `1008`
+- [x] Đặt tạm `max-lifetime=1m` (biến `NOTIFICATION_WS_MAXLIFETIME=1m`): kết nối bị đóng `4001` ở lần ping đầu tiên
       sau 1 phút
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `feat(notification): push new notifications to admins over WebSocket`
 

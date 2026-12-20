@@ -224,6 +224,8 @@ component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios
 ```
 
 - Cookie HttpOnly `access_token`, `refresh_token` do auth đặt; frontend không đọc token, chỉ gửi `withCredentials`.
+- WebSocket `/api/notification/ws` đi cùng đường (Vite `ws: true`, nginx có location riêng nâng cấp HTTP/1.1); trình
+  duyệt tự gửi cookie `access_token` lúc handshake, gateway kiểm tra như request HTTP.
 - Proxy (Vite, hoặc nginx trong Docker) đổi `Path=/auth` của cookie thành `Path=/api/auth` để trình duyệt gửi
   `refresh_token` kèm `/api/auth/refresh`.
 - Response 401 (trừ `/auth/login`, `/register`, `/refresh`, `/logout`): gọi `refreshSession()` một lần rồi gửi lại
@@ -256,10 +258,10 @@ Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho ph�
 | `ORVAL_AUTH_SPEC` | `http://localhost:8081/v3/api-docs` | `orval.config.ts`, OpenAPI để sinh code |
 
 - `.env.development`, `.env.example` được commit; `.env.local` riêng từng máy (xem `.gitignore`).
-- `vite.config.ts`: alias `@` -> `src`, tách chunk vendor (`react`, `query`, `ui`), proxy `/api`.
+- `vite.config.ts`: alias `@` -> `src`, tách chunk vendor (`react`, `query`, `ui`), proxy `/api` (cả WebSocket).
 - `Dockerfile`: build production (`npm run build`, giá trị mặc định của `src/config/env.ts`) rồi chép `dist` vào nginx.
 - `nginx.conf`: nginx của image Docker, phục vụ `dist` (đường dẫn lạ -> `index.html`) và proxy `/api` giống
-  `vite.config.ts`; cách chạy: mục "Docker" trong `../README.md`.
+  `vite.config.ts`, riêng `/api/notification/ws` có location nâng cấp WebSocket; cách chạy: mục "Docker" trong `../README.md`.
 - `components.json`: cấu hình shadcn (`npx shadcn@latest add <tên>`).
 - `orval.config.ts`: mỗi service một khối, output `src/api/generated/<service>`, mutator `customInstance`.
 

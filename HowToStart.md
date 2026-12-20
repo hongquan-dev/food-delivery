@@ -175,6 +175,8 @@ Trình duyệt ──► fd-frontend (nginx) :8000
                                (mọi thứ bên phải nginx chỉ nằm trong mạng Docker)
 ```
 
+- WebSocket `/api/notification/ws` (thông báo tức thời của admin) đi cùng đường `/api/**`: nginx nâng cấp kết nối,
+  gateway kiểm tra cookie đăng nhập như với API rồi nối tới notification.
 - Mỗi lần `up`, `fd-db-init` chạy sau khi postgres sẵn sàng và tạo database nào còn thiếu (`FD_auth_db`,
   `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`), rồi tắt; auth, restaurant, order, notification chờ nó
   xong mới khởi động (notification chờ thêm Kafka `(healthy)`). Bảng do Flyway của từng service tạo khi service khởi
@@ -275,8 +277,8 @@ npm install        # lần đầu, và khi package.json thay đổi
 npm run dev
 ```
 
-Mở **http://localhost:5173** (không dùng `127.0.0.1`). Vite chuyển `/api/**` sang gateway `localhost:8080`. Sửa code
-frontend thì trình duyệt tự tải lại.
+Mở **http://localhost:5173** (không dùng `127.0.0.1`). Vite chuyển `/api/**` sang gateway `localhost:8080`, kể cả
+WebSocket `/api/notification/ws` (thông báo tức thời của admin). Sửa code frontend thì trình duyệt tự tải lại.
 
 Không cần backend: tạo `frontend/.env.local` có dòng `VITE_USE_MOCK=true`, app dùng dữ liệu giả.
 

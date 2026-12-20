@@ -75,7 +75,8 @@ docker compose ps                # chờ các service báo (healthy)
 
 Mở **http://localhost:8000**. Chỉ nginx (container `fd-frontend`) mở cổng, và chỉ trên `127.0.0.1`, nên máy khác
 trong mạng không vào được; database, Kafka, gateway và các service không có cổng nào trên máy. nginx phục vụ bản build của
-frontend và chuyển `/api/**` sang gateway ([`frontend/nginx.conf`](frontend/nginx.conf)).
+frontend và chuyển `/api/**` sang gateway, kể cả WebSocket `/api/notification/ws`
+([`frontend/nginx.conf`](frontend/nginx.conf)).
 
 - Image backend ([`backend/Dockerfile`](backend/Dockerfile)) build `libs` và backend từ source trong một lần Maven
   (không chạy test), nên luôn dùng code `libs` mới nhất mà không cần `mvn install`. Image frontend:

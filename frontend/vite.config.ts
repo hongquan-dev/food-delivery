@@ -39,6 +39,9 @@ export default defineConfig(({ mode }) => {
           target: backend,
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/api/, ''),
+          // Chuyển cả WebSocket (/api/notification/ws), cùng cách bỏ /api; Origin giữ nguyên là localhost:5173 để
+          // notification-service kiểm tra theo notification.ws.allowed-origins
+          ws: true,
           // Backend đặt cookie refresh_token với Path=/auth, nhưng trình duyệt gọi /api/auth/...: không đổi path
           // thì cookie không bao giờ được gửi kèm POST /api/auth/refresh và mọi lần làm mới phiên đều lỗi 401
           cookiePathRewrite: { '/auth': '/api/auth' },
