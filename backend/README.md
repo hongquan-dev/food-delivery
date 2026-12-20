@@ -39,10 +39,10 @@ việc là `backend/`, module hay thư mục gốc; trong Docker, compose truy�
 
 ## Chạy gateway, auth, order và restaurant
 
-1. PostgreSQL ở `localhost:5432` có ba database `FD_auth_db`, `FD_order_db`, `FD_restaurant_db`: ở thư mục gốc
-   `food-delivery` chạy `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres` (chế độ code
-   trên máy, mục "Docker" trong [../README.md](../README.md)). Container tự tạo ba database ở lần chạy đầu; bảng do
-   Flyway tạo khi service khởi động.
+1. PostgreSQL ở `localhost:5432` và Kafka ở `localhost:9094`: ở thư mục gốc `food-delivery` chạy
+   `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka` (cách 2 trong
+   [../HowToStart.md](../HowToStart.md)). `db-init` tạo database còn thiếu (`FD_auth_db`, `FD_order_db`,
+   `FD_restaurant_db`, `FD_notification_db`); bảng do Flyway tạo khi service khởi động.
 
 2. Khởi động, mỗi lệnh một terminal. Thứ tự không bắt buộc: gateway chỉ tải public key của auth ở request đầu tiên.
 

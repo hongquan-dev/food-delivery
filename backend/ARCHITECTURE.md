@@ -321,8 +321,8 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
 ## 5. Database
 
 - Mỗi service sở hữu database riêng (`FD_auth_db`, `FD_order_db`, `FD_restaurant_db`); service không đọc database
-  của service khác. PostgreSQL chạy trong container `fd-postgres` (`../docker-compose.yml`), ba database do
-  `../docker/postgres/init/` tạo ở lần chạy đầu; bảng do Flyway tạo.
+  của service khác. PostgreSQL chạy trong container `fd-postgres` (`../docker-compose.yml`); container chạy một lần
+  `db-init` tạo database còn thiếu theo `../docker/postgres/create-databases.sql` ở mỗi lần `up`; bảng do Flyway tạo.
 - Cấu trúc chỉ đổi qua migration Flyway trong `src/main/resources/db/migration` của service đó; Hibernate
   `ddl-auto=validate`. Quy tắc chi tiết trong `CLAUDE.md`.
 - `FD_auth_db`: bảng `users`, `refresh_tokens` (V1; V2 thêm unique `phone_number`), `login_failures` (V3).

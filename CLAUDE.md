@@ -41,8 +41,8 @@ Thư mục [docs/](docs) ở gốc chứa kế hoạch và checklist của nhữ
   phải làm đúng như proxy của `frontend/vite.config.ts` (bỏ tiền tố, đổi path cookie): sửa một bên thì sửa
   bên kia. Cấu hình backend theo ba lớp (mục "File cấu hình" của `backend/CLAUDE.md`); bí mật chỉ nằm trong `.env`,
   mẫu ở `.env.example`.
-- **Database của service mới:** thêm tên vào script tạo database của Docker, không tạo tay (Flyway chỉ tạo bảng bên
-  trong một database đã có).
+- **Database của service mới:** thêm tên vào `docker/postgres/create-databases.sql` (container `db-init` tạo ở mỗi
+  lần `up`), không tạo tay. Flyway chỉ tạo bảng bên trong một database đã có.
 - **Hai cách chạy** (`HowToStart.md`): toàn bộ trong Docker, hoặc chỉ hạ tầng (postgres, Kafka) trong Docker còn
   backend và frontend chạy trên máy. Mọi thay đổi Docker, cấu hình hay service mới phải chạy được cả hai cách:
   property có địa chỉ ghi giá trị chạy trên máy ở lớp 1 và giá trị Docker ở lớp 2; cập nhật `HowToStart.md` và

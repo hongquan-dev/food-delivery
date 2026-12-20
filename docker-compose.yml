@@ -17,7 +17,7 @@ x-database-env: &database-env
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env, see .env.example}
 
 services:
-  # PostgreSQL shared by auth, order and restaurant; each has its own database, tables come from Flyway.
+  # PostgreSQL shared by the services; each has its own database (made by db-init), tables come from Flyway.
   # No published port: docker-compose.dev.yml publishes it to this machine for services run from the IDE
   postgres:
     image: postgres:18
@@ -27,13 +27,74 @@ services:
     volumes:
       # postgres:18 keeps its data under /var/lib/postgresql/18/docker, so the volume is mounted one level up
       - postgres-data:/var/lib/postgresql
-      # Runs only when the volume is empty (first start): creates FD_auth_db, FD_order_db, FD_restaurant_db
-      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      # Over TCP: on the first start the image runs a setup server on the socket only, which is not ready for clients
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d postgres"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # One-shot: creates every database of docker/postgres/create-databases.sql that is missing, then exits with 0.
+  # Runs on every up, unlike /docker-entrypoint-initdb.d of the postgres image, which only runs on an empty volume.
+  # Services with a database wait for it; run it by name when starting only some services (HowToStart.md)
+  db-init:
+    image: postgres:18
+    container_name: fd-db-init
+    restart: "no"
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      PGHOST: postgres
+      PGDATABASE: postgres
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env, see .env.example}
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/sql/create-databases.sql"]
+    volumes:
+      - ./docker/postgres/create-databases.sql:/sql/create-databases.sql:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Kafka in KRaft mode, one node that is both broker and controller; carries the events between services.
+  # Listeners: kafka:9092 for containers, localhost:9094 for services run on this machine (published by
+  # docker-compose.dev.yml only), 9093 for the controller. No published port here
+  kafka:
+    image: apache/kafka:4.3.2
+    container_name: fd-kafka
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      # Base64 of a UUID, fixed so the data in the volume keeps matching the cluster; not a secret
+      CLUSTER_ID: tyFynHL3QDuGay0gmUkRjw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:9094
+      # The address each client is told to connect to after the first contact, so it must be the one it can reach
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      # Topics are declared by the service that owns them (NewTopic), so a typo fails instead of making a new topic
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # One broker: internal topics cannot have more than one replica
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xmx512m
+      # The image's PATH plus the Kafka scripts: "docker exec fd-kafka kafka-topics.sh ..." then works from any shell
+      # (Git Bash rewrites an argument such as /opt/kafka/bin/... into a Windows path)
+      PATH: /opt/kafka/bin:/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
 
   auth:
     <<: *backend
@@ -52,6 +113,7 @@ services:
       - ./docker/config/auth.properties:/app/config/application.properties:ro
     depends_on:
       postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8081/auth/.well-known/jwks.json"]
       interval: 10s
@@ -71,6 +133,7 @@ services:
       - ./docker/config/restaurant.properties:/app/config/application.properties:ro
     depends_on:
       postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8082/restaurant/health"]
       interval: 10s
@@ -90,6 +153,7 @@ services:
       - ./docker/config/order.properties:/app/config/application.properties:ro
     depends_on:
       postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8083/order/health"]
       interval: 10s
@@ -128,3 +192,4 @@ services:
 
 volumes:
   postgres-data:
+  kafka-data:

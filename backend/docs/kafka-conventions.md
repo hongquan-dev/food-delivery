@@ -259,15 +259,15 @@ Chạy postgres, `db-init`, kafka trong Docker (`HowToStart.md`), hai service tr
 
 ```bash
 # Danh sách topic, chi tiết một topic
-docker exec fd-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
-docker exec fd-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic restaurant.events.v1
+docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list
+docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic restaurant.events.v1
 
 # Đọc message từ đầu, kèm key và header
-docker exec fd-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+docker exec fd-kafka kafka-console-consumer.sh --bootstrap-server localhost:9092 \
   --topic restaurant.events.v1 --from-beginning --property print.key=true --property print.headers=true
 
 # Offset và lag của một consumer group
-docker exec fd-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+docker exec fd-kafka kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
   --describe --group fd-notification-service
 
 # Dòng outbox chưa gửi

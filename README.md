@@ -5,22 +5,23 @@ Hệ thống đặt và giao đồ ăn, gồm ba phần trong cùng một thư m
 | Thư mục | Nội dung | Công nghệ | Tài liệu |
 |---|---|---|---|
 | [`libs/`](libs) | 4 thư viện Maven dùng chung cho các service (`food-delivery-libs`) | Java 21, Spring | [libs/README.md](libs/README.md) |
-| [`backend/`](backend) | Các microservice và API Gateway (`food-delivery-backend`) | Java 21, Spring Boot 4, PostgreSQL, gRPC | [backend/README.md](backend/README.md) |
+| [`backend/`](backend) | Các microservice và API Gateway (`food-delivery-backend`) | Java 21, Spring Boot 4, PostgreSQL, gRPC, Kafka | [backend/README.md](backend/README.md) |
 | [`frontend/`](frontend) | Web đặt đồ ăn "Ăn Gì" | Vite, React 19, TypeScript, Tailwind | [frontend/README.md](frontend/README.md) |
 
 Hướng dẫn chạy từng bước (cài đặt, hai cách chạy, đưa code mới vào Docker, lệnh Docker, lỗi thường gặp):
 **[HowToStart.md](HowToStart.md)**.
 
-Hai cách chạy, chung một database:
+Hai cách chạy, chung một database và một Kafka:
 
 ```
 Cả hệ thống trong Docker (docker compose up -d --build):
-  trình duyệt ──► nginx :8000 ──(/api)──► gateway ──► auth, restaurant, order ──► postgres
+  trình duyệt ──► nginx :8000 ──(/api)──► gateway ──► auth, restaurant, order ──► postgres, kafka
                   (cổng duy nhất mở ra máy, chỉ 127.0.0.1)        (chỉ trong mạng Docker)
 
-Code trên máy (chỉ postgres trong Docker, docker-compose.dev.yml):
+Code trên máy (chỉ hạ tầng trong Docker: postgres, db-init, kafka, docker-compose.dev.yml):
   frontend :5173 ──(/api, Vite proxy)──► gateway :8080 ──► auth :8081, restaurant :8082, order :8083
-                                                            └──► postgres 127.0.0.1:5432 (container)
+                                                            ├──► postgres 127.0.0.1:5432 (container)
+                                                            └──► kafka    127.0.0.1:9094 (container)
 
 libs ──(mvn install)──► ~/.m2 ──► common-lib của backend (trong Docker: build từ source cùng backend)
 ```
@@ -72,7 +73,7 @@ docker compose ps                # chờ các service báo (healthy)
 ```
 
 Mở **http://localhost:8000**. Chỉ nginx (container `fd-frontend`) mở cổng, và chỉ trên `127.0.0.1`, nên máy khác
-trong mạng không vào được; database, gateway và các service không có cổng nào trên máy. nginx phục vụ bản build của
+trong mạng không vào được; database, Kafka, gateway và các service không có cổng nào trên máy. nginx phục vụ bản build của
 frontend và chuyển `/api/**` sang gateway ([`frontend/nginx.conf`](frontend/nginx.conf)).
 
 - Image backend ([`backend/Dockerfile`](backend/Dockerfile)) build `libs` và backend từ source trong một lần Maven
@@ -84,13 +85,14 @@ frontend và chuyển `/api/**` sang gateway ([`frontend/nginx.conf`](frontend/n
 
 ## Code trên máy
 
-Sửa tới đâu chạy tới đó: frontend tự tải lại (Vite), backend restart service vừa sửa. Chỉ PostgreSQL chạy trong
-Docker; [`docker-compose.dev.yml`](docker-compose.dev.yml) mở cổng `5432` của nó, chỉ trên `127.0.0.1`.
+Sửa tới đâu chạy tới đó: frontend tự tải lại (Vite), backend restart service vừa sửa. Chỉ hạ tầng chạy trong Docker
+(PostgreSQL, `db-init`, Kafka); [`docker-compose.dev.yml`](docker-compose.dev.yml) mở cổng `5432` (database) và
+`9094` (Kafka), chỉ trên `127.0.0.1`.
 
-1. **Database**:
+1. **Hạ tầng** (`db-init` tạo database còn thiếu rồi tắt, phải ghi tên trong lệnh):
 
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka
    ```
 
 2. **Backend**, mỗi service một terminal (hoặc run configuration chung trong `backend/.run/` của IntelliJ). Service tự
@@ -116,8 +118,8 @@ Docker; [`docker-compose.dev.yml`](docker-compose.dev.yml) mở cổng `5432` c�
 Client chỉ gọi qua gateway `8080`; port của các service khác là nội bộ. Bảng port và health check đầy đủ ở mục
 "Service Ports" trong [backend/README.md](backend/README.md).
 
-Hai cách chạy cùng lúc được (không trùng cổng) và dùng chung database. Chạy `docker compose up -d` (không có file dev)
-thì postgres được tạo lại và đóng cổng `5432`.
+Hai cách chạy cùng lúc được (không trùng cổng) và dùng chung database, Kafka. Chạy `docker compose up -d` (không có
+file dev) thì postgres và kafka được tạo lại và đóng cổng `5432`, `9094`.
 
 Cổng `5432` trên máy phải trống: nếu máy đã cài PostgreSQL chạy như service (Windows: `postgresql-x64-<version>`), dừng
 service đó và đặt Startup type là Manual.
@@ -126,14 +128,18 @@ service đó và đặt Startup type là Manual.
 
 ```bash
 docker compose ps                         # trạng thái, cổng
-docker compose logs -f auth               # log một service (postgres, auth, restaurant, order, gateway, frontend)
+docker compose ps -a                      # kể cả container đã tắt: fd-db-init phải là Exited (0)
+docker compose logs -f auth               # log một service (postgres, db-init, kafka, auth, restaurant, order, gateway, frontend)
 docker compose stop                       # dừng tất cả, giữ dữ liệu
-docker compose down -v                    # xoá container và dữ liệu; lần chạy sau tạo lại ba database trống
+docker compose down -v                    # xoá container và dữ liệu (database, Kafka); lần chạy sau tạo lại database trống
 docker exec -it fd-postgres psql -U postgres -d FD_auth_db   # mở psql
+docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list   # liệt kê topic
 ```
 
-Lần chạy đầu (volume còn trống), [`docker/postgres/init/`](docker/postgres/init) tạo ba database `FD_auth_db`,
-`FD_order_db`, `FD_restaurant_db`; bảng do Flyway của từng service tạo khi khởi động.
+Mỗi lần `up`, container chạy một lần `db-init` tạo database nào còn thiếu trong
+[`docker/postgres/create-databases.sql`](docker/postgres/create-databases.sql) (`FD_auth_db`, `FD_order_db`,
+`FD_restaurant_db`, `FD_notification_db`) rồi tắt; các service có database chờ nó xong mới khởi động. Bảng do Flyway
+của từng service tạo khi khởi động. Lệnh Kafka khác (đọc message, xem lag): mục 5 của [HowToStart.md](HowToStart.md).
 
 ## Build libs và backend
 

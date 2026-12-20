@@ -148,19 +148,24 @@ Commit gợi ý: `docs: allow Kafka events between services and add Kafka conven
       listener cho máy `localhost:9094`, controller `9093`; `KAFKA_AUTO_CREATE_TOPICS_ENABLE=false`; replication của
       topic nội bộ = 1; `KAFKA_LOG_DIRS` trỏ vào volume `kafka-data`; healthcheck bằng
       `kafka-broker-api-versions.sh`; **không** có `ports`
+  - [ ] `PATH` của container thêm `/opt/kafka/bin`, để lệnh trong tài liệu là `docker exec fd-kafka kafka-topics.sh ...`:
+        Git Bash đổi tham số `/opt/kafka/bin/...` thành đường dẫn Windows nên lệnh đầy đủ đường dẫn chạy lỗi
   - [ ] Advertised listener là đúng địa chỉ client dùng: `INTERNAL://kafka:9092` cho container,
         `HOST://localhost:9094` cho service chạy trên máy (client hỏi broker rồi nối tới địa chỉ broker trả về; sai
         thì nối được lần đầu rồi treo)
 - [ ] `docker-compose.dev.yml`: publish `127.0.0.1:9094:9094` cho service chạy trên máy; sửa comment đầu file (giờ là
-      postgres, db-init, kafka); Kafka UI (tuỳ chọn, chỉ trong file dev, `127.0.0.1`)
+      postgres, db-init, kafka); Kafka UI `kafbat/kafka-ui` (tuỳ chọn, `profiles: [tools]` nên chỉ chạy khi gọi tên,
+      `127.0.0.1:8090`)
 - [ ] Tạo database bằng `db-init` [D20]:
   - [ ] `docker/postgres/create-databases.sql` (chuyển từ `docker/postgres/init/01-create-databases.sql`): mỗi database
         một câu `SELECT 'CREATE DATABASE "FD_x_db"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname =
         'FD_x_db')\gexec`, gồm `FD_auth_db`, `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`
   - [ ] Service `db-init` trong `docker-compose.yml`: `image: postgres:18`, `container_name: fd-db-init`,
-        `restart: "no"`, `PGPASSWORD` lấy từ `POSTGRES_PASSWORD`, chạy `psql -h postgres -U ... -d postgres
-        -v ON_ERROR_STOP=1 -f /sql/create-databases.sql`, mount file chỉ đọc, `depends_on: postgres` (healthy)
-  - [ ] `postgres`: bỏ mount `docker-entrypoint-initdb.d`, sửa comment
+        `restart: "no"`, `PGHOST`, `PGUSER`, `PGPASSWORD` (từ `POSTGRES_PASSWORD`), `PGDATABASE=postgres`, chạy
+        `psql -v ON_ERROR_STOP=1 -f /sql/create-databases.sql`, mount file chỉ đọc, `depends_on: postgres` (healthy)
+  - [ ] `postgres`: bỏ mount `docker-entrypoint-initdb.d`, sửa comment; healthcheck `pg_isready -h 127.0.0.1` (qua
+        TCP: lần chạy đầu image dựng database bằng một server tạm chỉ nghe socket, chưa nhận client, không được báo
+        healthy sớm để `db-init` nối vào)
   - [ ] `auth`, `restaurant`, `order`: thêm `depends_on: db-init: { condition: service_completed_successfully }`
         (giữ postgres healthy)
 - [ ] `HowToStart.md`: bảng mục 0 (Kafka, db-init, cổng `9094`), lệnh của cách 2 thành `up -d postgres db-init kafka`
@@ -169,6 +174,9 @@ Commit gợi ý: `docs: allow Kafka events between services and add Kafka conven
       xem topic và consumer group, tên service), mục 6 (lỗi: service trên máy không nối được `localhost:9094`; `db-init`
       không `Exited (0)` thì xem `docker compose logs db-init`)
 - [ ] README gốc: sơ đồ hai cách chạy, mục Docker, mục "Code trên máy", câu "ba database" ở mục lệnh Docker
+- [ ] Chỗ khác còn nhắc `docker/postgres/init`: `backend/README.md` (mục chạy service), `backend/ARCHITECTURE.md` mục 5,
+      comment datasource trong `application.properties` của order và restaurant; `CLAUDE.md` gốc ghi tên
+      `create-databases.sql`
 - [ ] Không có bí mật mới (Kafka local không có mật khẩu), `.env.example` giữ nguyên
 
 **Kiểm tra cách 2** (chỉ hạ tầng trong Docker):
@@ -177,14 +185,17 @@ Commit gợi ý: `docs: allow Kafka events between services and add Kafka conven
       `docker port fd-kafka` có `127.0.0.1:5432`, `127.0.0.1:9094`
 - [ ] Trên máy đang có volume postgres cũ: `docker exec fd-postgres psql -U postgres -c '\l'` có `FD_notification_db`,
       ba database cũ còn nguyên dữ liệu
-- [ ] Chạy lại lệnh trên lần nữa: `db-init` vẫn `Exited (0)` (không lỗi "already exists")
+- [ ] Chạy lại lệnh trên lần nữa: `db-init` vẫn `Exited (0)` (không lỗi "already exists"), log không có dòng
+      `CREATE DATABASE` mới
+- [ ] Script vẫn chạy khi file có đuôi dòng CRLF (Git trên Windows checkout ra như vậy)
 - [ ] `docker exec fd-postgres psql -U postgres -c 'DROP DATABASE "FD_notification_db"'`, chạy lại lệnh: database
       được tạo lại
-- [ ] `docker exec fd-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list` chạy được (chưa
+- [ ] `docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list` chạy được (chưa
       có topic nào của mình)
+- [ ] Lệnh Kafka trong `HowToStart.md` mục 5 chạy được ở cả Git Bash và PowerShell
 - [ ] Từ máy, cổng `9094` mở (PowerShell `Test-NetConnection localhost -Port 9094` báo `TcpTestSucceeded : True`).
-      Advertised listener được kiểm thật ở bước 6, khi restaurant chạy trên máy gửi được
-      message
+      Advertised listener được kiểm thật ở bước 6, khi restaurant chạy trên máy gửi được message
+- [ ] Kafka UI (tuỳ chọn): lệnh trong `HowToStart.md` mục 3.1, `http://localhost:8090` thấy cluster `local` ONLINE
 - [ ] Bốn service cũ chạy trên máy như trước, `npm run dev` đăng nhập được
 
 **Kiểm tra cách 1** (toàn bộ Docker):

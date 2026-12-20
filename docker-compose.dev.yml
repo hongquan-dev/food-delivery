@@ -1,8 +1,29 @@
-# Coding on the host: only PostgreSQL runs in Docker, published to this machine for the services run from the IDE or
-# ./mvnw spring-boot:run, and npm run dev for the frontend. Usage: "Docker" in README.md
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+# Coding on the host: only the infrastructure runs in Docker (PostgreSQL, db-init, Kafka), published to this machine
+# for the services run from the IDE or ./mvnw spring-boot:run, and npm run dev for the frontend. Usage: HowToStart.md
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka
 services:
   postgres:
     ports:
       # 127.0.0.1 only: other machines on the network cannot reach it; 5432 is what application.properties expects
       - "127.0.0.1:5432:5432"
+
+  kafka:
+    ports:
+      # The HOST listener, advertised as localhost:9094: what spring.kafka.bootstrap-servers expects on the host
+      - "127.0.0.1:9094:9094"
+
+  # Optional web UI to look at topics, messages and consumer groups, at http://localhost:8090. Not started by the
+  # command above; start it by name:
+  #   docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile tools up -d kafka-ui
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    container_name: fd-kafka-ui
+    profiles: [tools]
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      kafka: { condition: service_healthy }
