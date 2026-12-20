@@ -9,6 +9,7 @@ import com.fooddelivery.restaurant.common.model.RestaurantStatus;
 import com.fooddelivery.restaurant.common.model.ReviewAction;
 import com.fooddelivery.restaurant.dto.CreateRestaurantRequest;
 import com.fooddelivery.restaurant.dto.RestaurantDto;
+import com.fooddelivery.restaurant.event.RestaurantEventWriter;
 import com.fooddelivery.restaurant.repository.RestaurantRepository;
 import com.fooddelivery.restaurant.repository.RestaurantReviewRepository;
 import com.fooddelivery.web.exception.BusinessException;
@@ -38,12 +39,14 @@ import static org.hibernate.exception.ConstraintViolationException.ConstraintKin
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * Unit tests of {@link RestaurantService}, with mocked repositories (the owner has no restaurant unless a test says
- * otherwise, {@code saveAndFlush} and {@code save} return the entity they get) and a fixed {@link Clock}. A race
+ * otherwise, {@code saveAndFlush} and {@code save} return the entity they get), a mocked {@link RestaurantEventWriter}
+ * (what it writes is tested in {@code RestaurantEventWriterTest}) and a fixed {@link Clock}. A race
  * between two creations of the same owner is reproduced by making {@code saveAndFlush} throw what Spring Data throws
  * when PostgreSQL rejects the insert.
  */
@@ -59,8 +62,9 @@ class RestaurantServiceTest {
 
     private final RestaurantRepository restaurantRepository = mock(RestaurantRepository.class);
     private final RestaurantReviewRepository reviewRepository = mock(RestaurantReviewRepository.class);
+    private final RestaurantEventWriter eventWriter = mock(RestaurantEventWriter.class);
     private final RestaurantService restaurantService =
-            new RestaurantService(restaurantRepository, reviewRepository, CLOCK);
+            new RestaurantService(restaurantRepository, reviewRepository, eventWriter, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -105,6 +109,15 @@ class RestaurantServiceTest {
         assertThat(step.getActorUserId()).isEqualTo(OWNER_ID);
     }
 
+    // The event describes the saved restaurant, with its ID and the stored values
+    @Test
+    void creationWritesASubmittedEventOfTheSavedRestaurant() {
+        restaurantService.create(OWNER_ID, REQUEST);
+
+        Restaurant saved = savedRestaurant();
+        verify(eventWriter).restaurantCreated(saved);
+    }
+
     @Test
     void ownerWithARestaurantGivesConflict() {
         when(restaurantRepository.existsByOwnerUserId(OWNER_ID)).thenReturn(true);
@@ -112,6 +125,7 @@ class RestaurantServiceTest {
         assertConflict(createError());
         verify(restaurantRepository, never()).saveAndFlush(any());
         verify(reviewRepository, never()).save(any());
+        verifyNoInteractions(eventWriter);
     }
 
     // Constraint names may come back in any case from the database
@@ -124,6 +138,7 @@ class RestaurantServiceTest {
 
         assertConflict(createError());
         verify(reviewRepository, never()).save(any());
+        verifyNoInteractions(eventWriter);
     }
 
     @Test
@@ -137,6 +152,7 @@ class RestaurantServiceTest {
 
             assertThat(catchThrowable(() -> restaurantService.create(OWNER_ID, REQUEST))).isSameAs(error);
         }
+        verifyNoInteractions(eventWriter);
     }
 
     @Test
@@ -200,12 +216,25 @@ class RestaurantServiceTest {
         assertThat(step.getActorUserId()).isEqualTo(OWNER_ID);
     }
 
+    // The restaurant clears its rejection reason, but the event still tells the admins what it was
+    @Test
+    void resubmitWritesAnEventWithTheReasonOfThePreviousRejection() {
+        Restaurant rejected = rejectedRestaurant();
+        when(restaurantRepository.findForUpdateByOwnerUserId(OWNER_ID)).thenReturn(Optional.of(rejected));
+
+        restaurantService.resubmit(OWNER_ID, REQUEST);
+
+        verify(eventWriter).restaurantResubmitted(rejected, "Địa chỉ không rõ");
+        assertThat(rejected.getReviewNote()).isNull();
+    }
+
     @Test
     void resubmitWithoutRestaurantGivesNotFound() {
         when(restaurantRepository.findForUpdateByOwnerUserId(OWNER_ID)).thenReturn(Optional.empty());
 
         assertNotFound(catchThrowableOfType(BusinessException.class,
                 () -> restaurantService.resubmit(OWNER_ID, REQUEST)));
+        verifyNoInteractions(eventWriter);
     }
 
     @ParameterizedTest
@@ -223,6 +252,7 @@ class RestaurantServiceTest {
         assertThat(restaurant.getName()).isEqualTo("Phở Hà Nội");
         verify(restaurantRepository, never()).save(any());
         verify(reviewRepository, never()).save(any());
+        verifyNoInteractions(eventWriter);
     }
 
     private static Restaurant restaurant(RestaurantStatus status) {

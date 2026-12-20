@@ -19,6 +19,11 @@
             <groupId>com.fooddelivery</groupId>
             <artifactId>common-lib</artifactId>
         </dependency>
+        <!-- Contracts of the Kafka events this service publishes; version from the parent pom -->
+        <dependency>
+            <groupId>com.fooddelivery</groupId>
+            <artifactId>fd-event-api</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

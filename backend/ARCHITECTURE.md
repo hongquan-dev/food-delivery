@@ -24,7 +24,8 @@ Restaurant-service: chủ quán tạo quán (tự gửi duyệt) và gửi duy�
 tạm ẩn, mở lại quán (giới hạn theo role, mỗi bước ghi lịch sử). Order, delivery, chat mới chỉ có
 health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
 dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` có hợp đồng của sự kiện đầu tiên
-(`RestaurantSubmittedForReview`), chưa service nào phát hay nhận; quy ước ở `docs/kafka-conventions.md`.
+(`RestaurantSubmittedForReview`); restaurant ghi nó vào bảng outbox khi chủ quán gửi duyệt, chưa gửi lên Kafka
+(chưa có relay), chưa service nào nhận; quy ước ở `docs/kafka-conventions.md`.
 
 ---
 
@@ -44,7 +45,7 @@ food-delivery-libs (~/.m2)
 
    fd-grpc-api ── (chưa service nào dùng) ──► service có gRPC server / client sau này
 
-   fd-event-api ─ (chưa service nào dùng) ──► service phát / nhận sự kiện Kafka
+   fd-event-api ────────────────────────────► fd-restaurant-service (phát: ghi outbox)
 ```
 
 | Module | Port | Vai trò | Database |
@@ -55,7 +56,7 @@ food-delivery-libs (~/.m2)
 | `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`; kiểm tra access token (`JwtAuth`) trước order và restaurant | - |
 | `fd-auth-service` | 8081 | Tài khoản, đăng nhập, phiên (refresh token), ký access token RS256, JWKS | `FD_auth_db` |
 | `fd-order-service` | 8083 | Đơn hàng (chưa có nghiệp vụ, chỉ có health check) | `FD_order_db` (chưa có bảng) |
-| `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo, gửi duyệt lại; admin duyệt), sau này món ăn, menu | `FD_restaurant_db` |
+| `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo, gửi duyệt lại; admin duyệt), sau này món ăn, menu; phát sự kiện Kafka qua bảng outbox | `FD_restaurant_db` |
 | `fd-delivery-service` | 8084 | Giao hàng (chưa có nghiệp vụ) | - |
 | `fd-chat-service` | 8085 | Chat (chưa có nghiệp vụ) | - |
 
@@ -216,21 +217,25 @@ Resource: `api-routes.xml` (1 API), `application.properties`.
 | `AdminRestaurantController` | `controller` | API của admin, `/restaurant/admin/restaurants`: `GET` (lọc `?status=`), `POST /{id}/approve`, `/{id}/reject`, `/{id}/suspend`, `/{id}/reactivate` | `AdminRestaurantControllerTest` |
 | `RestaurantValidator` | `validation` | Validator của tạo quán và gửi duyệt lại (cùng quy tắc): bắt buộc, độ dài, SĐT di động Việt Nam | `RestaurantValidatorTest` |
 | `AdminRestaurantValidator` | `validation` | Validator của API admin: tên trạng thái lọc, `{id}` là số dương, lý do bắt buộc (tối đa 1000 ký tự) | `AdminRestaurantValidatorTest` |
-| `RestaurantService` | `service` | Phía chủ quán: tạo quán `PENDING` (ghi `SUBMITTED`), mỗi chủ quán một quán -> 409 `RESTAURANT_ALREADY_EXISTS`; quán của người gọi, chưa có -> 404 `RESTAURANT_NOT_FOUND`; gửi duyệt lại `REJECTED` -> `PENDING`, trạng thái khác -> 409 `INVALID_STATUS_TRANSITION` | `RestaurantServiceTest` |
+| `RestaurantService` | `service` | Phía chủ quán: tạo quán `PENDING` (ghi `SUBMITTED`), mỗi chủ quán một quán -> 409 `RESTAURANT_ALREADY_EXISTS`; quán của người gọi, chưa có -> 404 `RESTAURANT_NOT_FOUND`; gửi duyệt lại `REJECTED` -> `PENDING`, trạng thái khác -> 409 `INVALID_STATUS_TRANSITION`. Tạo quán và gửi lại đều ghi sự kiện `RestaurantSubmittedForReview` qua `RestaurantEventWriter` trong cùng transaction | `RestaurantServiceTest` |
+| `RestaurantEventWriter` | `event` | Ghi sự kiện của quán vào `outbox_events` (topic `restaurant.events.v1`, key = ID quán, header `event-type`, `x-request-id` từ `ThreadContext`); `@Transactional(MANDATORY)`: chỉ chạy trong transaction của thay đổi; không gọi Kafka | `RestaurantEventWriterTest` |
 | `RestaurantReviewService` | `service` | Phía admin: danh sách theo trạng thái (chờ lâu nhất trước); duyệt, từ chối, tạm ẩn, mở lại theo sơ đồ trạng thái, sai sơ đồ -> 409 `INVALID_STATUS_TRANSITION`; khoá dòng, ghi người duyệt và lịch sử | `RestaurantReviewServiceTest` |
-| `ClockConfig` | `config` | Bean `Clock` cho `submitted_at`, `reviewed_at` (test dùng clock cố định) | (bean) |
+| `ClockConfig` | `config` | Bean `Clock` cho `submitted_at`, `reviewed_at`, thời điểm của sự kiện (test dùng clock cố định) | (bean) |
 | `Restaurant` | `common.model` | Entity bảng `restaurants`, gồm cả cột duyệt (`review_note`, `submitted_at`, `reviewed_at`, `reviewed_by`) | (entity) |
 | `RestaurantStatus` | `common.model` | `PENDING` (chờ duyệt), `ACTIVE`, `REJECTED` (bị từ chối, có lý do), `SUSPENDED` | (enum) |
 | `RestaurantReview` | `common.model` | Entity bảng `restaurant_reviews`: một bước duyệt, chỉ thêm, không sửa, không xoá | (entity) |
 | `ReviewAction` | `common.model` | Bước duyệt: `SUBMITTED`, `APPROVED`, `REJECTED`, `SUSPENDED`, `REACTIVATED` | (enum) |
+| `OutboxEvent` | `common.model` | Entity bảng `outbox_events`: một sự kiện chờ gửi (`published_at` null) hoặc đã gửi; `payload`, `headers` là JSONB | (entity) |
 | `RestaurantRepository` | `repository` | JPA `restaurants`; `findForUpdate...` khoá dòng (`SELECT ... FOR UPDATE`) khi đổi trạng thái | (Spring Data) |
 | `RestaurantReviewRepository` | `repository` | JPA `restaurant_reviews` | (Spring Data) |
+| `OutboxEventRepository` | `repository` | JPA `outbox_events` | (Spring Data) |
 | `CreateRestaurantRequest` | `dto` | Body tạo quán và gửi duyệt lại; `normalized()` trim, SĐT về `+84` | `CreateRestaurantRequestTest` |
 | `ReviewNoteRequest` | `dto` | Body `reject`, `suspend` (`note`); `normalized()` trim | `ReviewNoteRequestTest` |
 | `RestaurantDto` | `dto` | Nhà hàng trả về chủ quán và admin, gồm `reviewNote`, `submittedAt`, `reviewedAt` | (record) |
 
 Resource: `api-routes.xml` (9 API), `schemas/create-restaurant.json`, `schemas/review-note.json`,
-`db/migration/V1__create_restaurants.sql`, `V2__add_restaurant_review.sql`, `application.properties`.
+`db/migration/V1__create_restaurants.sql`, `V2__add_restaurant_review.sql`, `V3__create_outbox_events.sql`,
+`application.properties`.
 
 Sơ đồ trạng thái quán (mỗi bước một dòng `restaurant_reviews`):
 
@@ -349,7 +354,9 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   `REJECTED` (bắt buộc có `review_note`), `submitted_at`, `reviewed_at` / `reviewed_by`, và bảng lịch sử
   `restaurant_reviews` (mỗi bước duyệt một dòng, không sửa, không xoá).
   Cột duyệt do `RestaurantService` (gửi duyệt) và `RestaurantReviewService` (quyết định của admin) ghi; ID của
-  `restaurant_reviews` là `EntityType.RESTAURANT_REVIEW` (mã 7).
+  `restaurant_reviews` là `EntityType.RESTAURANT_REVIEW` (mã 7). V3: bảng `outbox_events` (transactional outbox,
+  `docs/kafka-conventions.md` mục 5), ID identity theo thứ tự ghi, `event_id` unique, index một phần cho dòng chưa
+  gửi; giờ là `TIMESTAMPTZ` (`Instant`).
 
 ---
 

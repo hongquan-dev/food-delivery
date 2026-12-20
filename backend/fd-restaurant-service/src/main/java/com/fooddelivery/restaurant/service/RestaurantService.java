@@ -9,6 +9,7 @@ import com.fooddelivery.restaurant.common.model.RestaurantStatus;
 import com.fooddelivery.restaurant.common.model.ReviewAction;
 import com.fooddelivery.restaurant.dto.CreateRestaurantRequest;
 import com.fooddelivery.restaurant.dto.RestaurantDto;
+import com.fooddelivery.restaurant.event.RestaurantEventWriter;
 import com.fooddelivery.restaurant.repository.RestaurantRepository;
 import com.fooddelivery.restaurant.repository.RestaurantReviewRepository;
 import com.fooddelivery.web.exception.BusinessException;
@@ -30,7 +31,9 @@ import java.util.Locale;
  * <p>Input reaching this class has already passed the role check of the API flow and {@code RestaurantValidator}
  * (required fields, format), so it is not checked again here; rules that need the database, such as one restaurant
  * per owner or the current status, live here instead. Every change of status also writes one row of
- * {@code restaurant_reviews}, in the same transaction.
+ * {@code restaurant_reviews}, in the same transaction. Each submission for review (creation, resubmission) also writes
+ * a {@code RestaurantSubmittedForReview} event to the outbox through {@link RestaurantEventWriter}, in that same
+ * transaction, so the admins are notified exactly when the change is committed.
  */
 @Service
 public class RestaurantService {
@@ -41,18 +44,21 @@ public class RestaurantService {
 
     private final RestaurantRepository restaurantRepository;
     private final RestaurantReviewRepository reviewRepository;
+    private final RestaurantEventWriter eventWriter;
     private final Clock clock;
 
     public RestaurantService(RestaurantRepository restaurantRepository, RestaurantReviewRepository reviewRepository,
-                             Clock clock) {
+                             RestaurantEventWriter eventWriter, Clock clock) {
         this.restaurantRepository = restaurantRepository;
         this.reviewRepository = reviewRepository;
+        this.eventWriter = eventWriter;
         this.clock = clock;
     }
 
     /**
      * Creates the restaurant of an owner, in status {@code PENDING}: creating it is its first submission for review,
-     * recorded as a {@code SUBMITTED} step of its history.
+     * recorded as a {@code SUBMITTED} step of its history and as a {@code RestaurantSubmittedForReview} event with
+     * {@code fromStatus} {@code null}.
      *
      * <p>Throws {@code BusinessException} 409 {@code RESTAURANT_ALREADY_EXISTS} if the owner already has a restaurant,
      * also when another request of the same owner saves one between the check and the save. Any other database error
@@ -85,6 +91,7 @@ public class RestaurantService {
         }
         reviewRepository.save(new RestaurantReview(IdUtils.generate(EntityType.RESTAURANT_REVIEW),
                 restaurant.getId(), ReviewAction.SUBMITTED, null, RestaurantStatus.PENDING, null, ownerUserId));
+        eventWriter.restaurantCreated(restaurant);
 
         log.info("Created restaurant {} '{}' for owner {}", restaurant.getId(), restaurant.getName(), ownerUserId);
         return RestaurantDto.from(restaurant);
@@ -108,7 +115,8 @@ public class RestaurantService {
     /**
      * Saves the corrected info of an owner's rejected restaurant and sends it for review again: {@code REJECTED} ->
      * {@code PENDING}, with {@code submittedAt} set to now, the rejection reason cleared from the restaurant (it stays
-     * in the history) and a {@code SUBMITTED} step recorded.
+     * in the history) and a {@code SUBMITTED} step recorded. A {@code RestaurantSubmittedForReview} event with
+     * {@code fromStatus} {@code REJECTED} carries the cleared reason, so the admins see why it was rejected before.
      *
      * <p>Throws {@code BusinessException}:
      * <ul>
@@ -131,6 +139,8 @@ public class RestaurantService {
                     "Only a rejected restaurant can be sent for review again, this one is " + restaurant.getStatus());
         }
 
+        // Read before it is cleared below: the event tells the admins what was wrong last time
+        String previousReviewNote = restaurant.getReviewNote();
         CreateRestaurantRequest body = request.normalized();
         restaurant.setName(body.name());
         restaurant.setAddress(body.address());
@@ -143,6 +153,7 @@ public class RestaurantService {
         reviewRepository.save(new RestaurantReview(IdUtils.generate(EntityType.RESTAURANT_REVIEW),
                 restaurant.getId(), ReviewAction.SUBMITTED, RestaurantStatus.REJECTED, RestaurantStatus.PENDING,
                 null, ownerUserId));
+        eventWriter.restaurantResubmitted(restaurant, previousReviewNote);
 
         log.info("Resubmitted restaurant {} '{}' of owner {}", restaurant.getId(), restaurant.getName(), ownerUserId);
         return RestaurantDto.from(restaurant);
