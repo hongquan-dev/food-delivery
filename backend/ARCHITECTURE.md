@@ -25,7 +25,9 @@ tạm ẩn, mở lại quán (giới hạn theo role, mỗi bước ghi lịch s
 health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
 dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` có hợp đồng của sự kiện đầu tiên
 (`RestaurantSubmittedForReview`); restaurant ghi nó vào bảng outbox khi chủ quán gửi duyệt và `OutboxRelay` gửi lên
-topic `restaurant.events.v1`; chưa service nào nhận; quy ước ở `docs/kafka-conventions.md`.
+topic `restaurant.events.v1`; chưa service nào nhận; quy ước ở `docs/kafka-conventions.md`. Notification-service mới
+có khung: health check và database (thông báo, trạng thái đọc từng người, sự kiện đã xử lý), chưa nhận sự kiện, chưa
+có API thông báo.
 
 ---
 
@@ -37,7 +39,8 @@ food-delivery-libs (~/.m2)
         ▼
    common-lib ─────────────┬──────────────► fd-auth-service
    (bundle dependency)     ├──────────────► fd-order-service
-                           └──────────────► fd-restaurant-service
+                           ├──────────────► fd-restaurant-service
+                           └──────────────► fd-notification-service
 
    common-dto-lib ─────────────────────────► fd-gateway-service (WebFlux, không dùng common-lib)
 
@@ -46,7 +49,10 @@ food-delivery-libs (~/.m2)
    fd-grpc-api ── (chưa service nào dùng) ──► service có gRPC server / client sau này
 
    fd-event-api ────────────────────────────► fd-restaurant-service (phát: outbox -> Kafka)
-   spring-boot-starter-kafka ───────────────► fd-restaurant-service (KafkaTemplate, KafkaAdmin của relay)
+                                     └──────► fd-notification-service (nhận; chưa có listener)
+   spring-boot-starter-kafka ───────────────► fd-restaurant-service (KafkaTemplate, KafkaAdmin của relay),
+                                              fd-notification-service
+   spring-boot-starter-websocket ───────────► fd-notification-service (đẩy thông báo xuống trình duyệt; chưa dùng)
 ```
 
 | Module | Port | Vai trò | Database |
@@ -58,6 +64,7 @@ food-delivery-libs (~/.m2)
 | `fd-auth-service` | 8081 | Tài khoản, đăng nhập, phiên (refresh token), ký access token RS256, JWKS | `FD_auth_db` |
 | `fd-order-service` | 8083 | Đơn hàng (chưa có nghiệp vụ, chỉ có health check) | `FD_order_db` (chưa có bảng) |
 | `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo, gửi duyệt lại; admin duyệt), sau này món ăn, menu; phát sự kiện Kafka qua bảng outbox | `FD_restaurant_db` |
+| `fd-notification-service` | 8086 | Thông báo trong app (vd. báo admin khi chủ quán gửi duyệt quán): nhận sự kiện Kafka, lưu theo role hoặc theo user, trạng thái đọc riêng từng người; hiện mới có khung và health check | `FD_notification_db` |
 | `fd-delivery-service` | 8084 | Giao hàng (chưa có nghiệp vụ) | - |
 | `fd-chat-service` | 8085 | Chat (chưa có nghiệp vụ) | - |
 
@@ -252,6 +259,25 @@ tạo quán ──SUBMITTED──> PENDING ──approve──> ACTIVE ──sus
                         REJECTED
 ```
 
+### fd-notification-service (`com.fooddelivery.notification`)
+
+| Class | Package | Vai trò | Test |
+|---|---|---|---|
+| `NotificationApplication` | (gốc) | Entry point | (không cần) |
+| `NotificationController` | `controller` | `GET /notification/health` | (không cần) |
+| `ClockConfig` | `config` | Bean `Clock` (UTC), để test dùng thời gian cố định | (bean) |
+| `SchedulingConfig` | `config` | Bật scheduler cho `@Scheduled` | (không cần) |
+| `Notification` | `common.model` | Entity bảng `notifications`: `type`, đúng một trong `recipientRole` / `recipientUserId`, `data` JSONB (frontend dựng câu chữ), `sourceEventId`; ID từ `IdUtils` (`EntityType.NOTIFICATION`), không sửa sau khi tạo | (entity) |
+| `NotificationType` | `common.model` | `RESTAURANT_SUBMITTED`, `RESTAURANT_RESUBMITTED` | (enum) |
+| `NotificationRead` | `common.model` | Entity bảng `notification_reads`: một người đã đọc một thông báo (có dòng = đã đọc) | (entity) |
+| `NotificationReadId` | `common.model` | Khoá `(notification_id, user_id)` của `NotificationRead` | (record) |
+| `ProcessedEvent` | `common.model` | Entity bảng `processed_events`: `eventId` của sự kiện Kafka đã xử lý, để chống trùng | (entity) |
+| `NotificationRepository` | `repository` | JPA `notifications` | (Spring Data) |
+| `NotificationReadRepository` | `repository` | JPA `notification_reads` | (Spring Data) |
+| `ProcessedEventRepository` | `repository` | JPA `processed_events` | (Spring Data) |
+
+Resource: `api-routes.xml` (1 API), `db/migration/V1__create_notifications.sql`, `application.properties`.
+
 ### fd-delivery-service, fd-chat-service
 
 Chỉ có entry point và health check, chưa dùng `common-lib` hay API flow:
@@ -346,7 +372,8 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
 
 ## 5. Database
 
-- Mỗi service sở hữu database riêng (`FD_auth_db`, `FD_order_db`, `FD_restaurant_db`); service không đọc database
+- Mỗi service sở hữu database riêng (`FD_auth_db`, `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`); service
+  không đọc database
   của service khác. PostgreSQL chạy trong container `fd-postgres` (`../docker-compose.yml`); container chạy một lần
   `db-init` tạo database còn thiếu theo `../docker/postgres/create-databases.sql` ở mỗi lần `up`; bảng do Flyway tạo.
 - Cấu trúc chỉ đổi qua migration Flyway trong `src/main/resources/db/migration` của service đó; Hibernate
@@ -363,6 +390,11 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   `restaurant_reviews` là `EntityType.RESTAURANT_REVIEW` (mã 7). V3: bảng `outbox_events` (transactional outbox,
   `docs/kafka-conventions.md` mục 5), ID identity theo thứ tự ghi, `event_id` unique, index một phần cho dòng chưa
   gửi; giờ là `TIMESTAMPTZ` (`Instant`).
+- `FD_notification_db` (V1): `notifications` (ID `EntityType.NOTIFICATION` (mã 8), tăng theo thời gian tạo; `CHECK`
+  đúng một người nhận: `recipient_role` theo tên `UserRole` hoặc `recipient_user_id`, không khoá ngoại vì user ở
+  database khác; `type` `CHECK` theo `NotificationType`; `data` JSONB; index theo người nhận + `id` giảm dần),
+  `notification_reads` (khoá `(notification_id, user_id)`, khoá ngoại `ON DELETE CASCADE`), `processed_events`
+  (`event_id` khoá chính). Mọi giờ là `TIMESTAMPTZ` (`Instant`).
 
 ---
 
@@ -372,7 +404,8 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   trong jar, không chứa bí mật, mô tả từng property; `GrpcConventionsTest` đọc file này), `../docker/config/` (ghi đè
   khi chạy trong Docker), `../.env` (bí mật, đọc qua `spring.config.import` hoặc biến môi trường). Nhóm chính: `auth.*`
   (`AuthProperties`: JWT, cookie, thời hạn token, origin cho phép), `auth.login.*` (`LoginThrottleProperties`),
-  `auth.cleanup.*` (`CleanupProperties`, lịch chạy `auth.cleanup.cron`), `gateway.auth.*` (`GatewayAuthProperties`),
+  `auth.cleanup.*` (`CleanupProperties`, lịch chạy `auth.cleanup.cron`), `restaurant.outbox.*` (`OutboxProperties`,
+  lịch chạy `poll-interval`, `cleanup-cron`), `gateway.auth.*` (`GatewayAuthProperties`),
   `gateway.rate-limit.*` (`RateLimitProperties`), `api-flow.*` (thư viện).
 - Route của gateway: `spring.cloud.gateway.server.webflux.routes[*]` trong `application.properties` của gateway; route
   cần đăng nhập thêm `filters[0]=JwtAuth`, route cần chống spam thêm `RateLimit`.
@@ -388,7 +421,7 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
 ## 7. Hợp đồng không được phá
 
 - **Header danh tính**: service phía sau gateway tin `X-User-Id` / `X-User-Role` do gateway gắn; gateway luôn xoá bản
-  client gửi. Port nội bộ (8081-8085, và port gRPC khi có) không được mở ra ngoài: chúng chỉ nghe trên `127.0.0.1`
+  client gửi. Port nội bộ (8081-8086, và port gRPC khi có) không được mở ra ngoài: chúng chỉ nghe trên `127.0.0.1`
   (`server.address`, `spring.grpc.server.address`), chỉ gateway nghe trên mọi địa chỉ. Trong Docker chúng nghe
   `0.0.0.0` nhưng không được publish trong `../docker-compose.yml`; chỉ nginx (frontend) được publish.
 - **Role**: tên trong `UserRole` (common-dto-lib) nằm trong `users.role`, claim `role`, header `X-User-Role` và thẻ

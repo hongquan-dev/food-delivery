@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.fooddelivery</groupId>
+        <artifactId>food-delivery-backend</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>fd-notification-service</artifactId>
+    <name>food-delivery-notification-service</name>
+    <description>Notification Service</description>
+
+    <dependencies>
+        <!-- Web, API flow, Log4j2, JPA, PostgreSQL, Flyway (database FD_notification_db); version from the parent pom -->
+        <dependency>
+            <groupId>com.fooddelivery</groupId>
+            <artifactId>common-lib</artifactId>
+        </dependency>
+        <!-- Contracts of the Kafka events this service consumes; version from the parent pom -->
+        <dependency>
+            <groupId>com.fooddelivery</groupId>
+            <artifactId>fd-event-api</artifactId>
+        </dependency>
+        <!-- Kafka listener of the events (spring-kafka + auto-config); Logback excluded for Log4j2 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- WebSocket that pushes new notifications to the admins' browsers; Logback excluded for Log4j2 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Executable jar for java -jar: all dependencies inside, Main-Class set -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

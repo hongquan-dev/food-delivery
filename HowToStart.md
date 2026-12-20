@@ -21,10 +21,10 @@ Mục 1 chỉ làm **một lần** trên mỗi máy. Bảng lệnh Docker ở [m
 
 | | Cách 1: Toàn bộ Docker | Cách 2: Code trên máy |
 |---|---|---|
-| Chạy trong Docker | postgres, db-init, kafka, auth, restaurant, order, gateway, frontend (nginx) | Chỉ hạ tầng: postgres, db-init, kafka |
-| Chạy trên máy | Không gì cả | 4 service backend (IntelliJ hoặc `./mvnw`), frontend (`npm run dev`) |
+| Chạy trong Docker | postgres, db-init, kafka, auth, restaurant, order, notification, gateway, frontend (nginx) | Chỉ hạ tầng: postgres, db-init, kafka |
+| Chạy trên máy | Không gì cả | 5 service backend (IntelliJ hoặc `./mvnw`), frontend (`npm run dev`) |
 | Mở app ở | **http://localhost:8000** | **http://localhost:5173** |
-| Cổng mở trên máy | Chỉ `8000` | `5432` (database), `9094` (Kafka), `8080`–`8083` (backend), `5173` (frontend) |
+| Cổng mở trên máy | Chỉ `8000` | `5432` (database), `9094` (Kafka), `8080`–`8083`, `8086` (backend), `5173` (frontend) |
 | Sửa code | Phải build lại image (mục 4) | Frontend tự tải lại; backend restart service vừa sửa |
 | Database, Kafka | Container `fd-postgres`, `fd-kafka` | Cùng hai container đó, **chung dữ liệu** với cách 1 |
 
@@ -124,14 +124,15 @@ docker compose ps
 Lặp lại tới khi cột `STATUS` đều là `(healthy)`, thường mất 30–60 giây:
 
 ```
-NAME            STATUS                    PORTS
-fd-auth         Up 40 seconds (healthy)
-fd-frontend     Up 45 seconds             127.0.0.1:8000->80/tcp
-fd-gateway      Up 45 seconds (healthy)
-fd-kafka        Up 50 seconds (healthy)   9092/tcp
-fd-order        Up 40 seconds (healthy)
-fd-postgres     Up 52 seconds (healthy)   5432/tcp
-fd-restaurant   Up 40 seconds (healthy)
+NAME              STATUS                    PORTS
+fd-auth           Up 40 seconds (healthy)
+fd-frontend       Up 45 seconds             127.0.0.1:8000->80/tcp
+fd-gateway        Up 45 seconds (healthy)
+fd-kafka          Up 50 seconds (healthy)   9092/tcp
+fd-notification   Up 35 seconds (healthy)
+fd-order          Up 40 seconds (healthy)
+fd-postgres       Up 52 seconds (healthy)   5432/tcp
+fd-restaurant     Up 40 seconds (healthy)
 ```
 
 Chỉ `fd-frontend` có cổng ra máy (`127.0.0.1:8000`). `5432/tcp` của postgres và `9092/tcp` của Kafka là cổng nội bộ,
@@ -168,18 +169,20 @@ Trình duyệt ──► fd-frontend (nginx) :8000
                  ├─ /         → file React đã build
                  └─ /api/**   → bỏ /api → fd-gateway :8080 ──► fd-auth :8081      ┐
                                                            ├─► fd-restaurant :8082 ├─► fd-postgres :5432
-                                                           └─► fd-order :8083      ┘
-                               fd-kafka :9092 (sự kiện giữa các service)
+                                                           └─► fd-order :8083      │
+                               fd-notification :8086 (chưa có route ở gateway) ────┘
+                               fd-kafka :9092 (sự kiện giữa các service: restaurant ──► notification)
                                (mọi thứ bên phải nginx chỉ nằm trong mạng Docker)
 ```
 
 - Mỗi lần `up`, `fd-db-init` chạy sau khi postgres sẵn sàng và tạo database nào còn thiếu (`FD_auth_db`,
-  `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`), rồi tắt; auth, restaurant, order chờ nó xong mới khởi
-  động. Bảng do Flyway của từng service tạo khi service khởi động.
+  `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`), rồi tắt; auth, restaurant, order, notification chờ nó
+  xong mới khởi động (notification chờ thêm Kafka `(healthy)`). Bảng do Flyway của từng service tạo khi service khởi
+  động.
 - Kafka chạy một node (KRaft, không cần ZooKeeper), dữ liệu nằm trong volume `kafka-data`. Topic do service sở hữu nó
   tạo khi khởi động (restaurant: `restaurant.events.v1`); Kafka không tự tạo topic. Service phát không chờ Kafka: sự
   kiện nằm trong bảng `outbox_events` của nó, được gửi khi Kafka chạy, theo đúng thứ tự.
-- Image backend ([backend/Dockerfile](backend/Dockerfile)) build `libs` và 4 service từ source trong **một** lần Maven,
+- Image backend ([backend/Dockerfile](backend/Dockerfile)) build `libs` và 5 service từ source trong **một** lần Maven,
   không chạy test. Image chỉ chứa JRE và file jar.
 - Image frontend ([frontend/Dockerfile](frontend/Dockerfile)) chạy `npm run build`, rồi nginx phục vụ kết quả theo
   [frontend/nginx.conf](frontend/nginx.conf).
@@ -213,8 +216,10 @@ docker compose ps -a postgres db-init kafka
 Phải thấy `127.0.0.1:5432->5432/tcp` và `127.0.0.1:9094->9094/tcp`. Nếu chỉ thấy `5432/tcp` hay `9092/tcp`, nghĩa là bạn
 đã chạy thiếu `-f docker-compose.dev.yml`. Kafka mất khoảng 10–30 giây mới `(healthy)`.
 
-Nếu cách 1 đang chạy, lệnh trên chỉ tạo lại container postgres và kafka (thêm cổng). Dữ liệu và các container khác
-giữ nguyên.
+Nếu cách 1 đang chạy, lệnh trên chỉ tạo lại container postgres và kafka (thêm cổng); dữ liệu giữ nguyên. Các
+container backend của cách 1 vẫn chạy: **dừng chúng trước khi chạy backend trên máy** (lệnh ở mục 4.6). Cùng lúc chỉ
+được có một notification-service: hai cái cùng chạy thì chia nhau sự kiện, admin mở trang ở bên này không nhận thông
+báo do bên kia đọc.
 
 Muốn xem topic và message bằng giao diện web: bật thêm Kafka UI (tuỳ chọn) rồi mở http://localhost:8090.
 
@@ -240,14 +245,15 @@ Mỗi service một terminal, ở thư mục gốc:
 ./mvnw spring-boot:run -pl backend/fd-auth-service         # 8081
 ./mvnw spring-boot:run -pl backend/fd-restaurant-service   # 8082
 ./mvnw spring-boot:run -pl backend/fd-order-service        # 8083
+./mvnw spring-boot:run -pl backend/fd-notification-service # 8086
 ./mvnw spring-boot:run -pl backend/fd-gateway-service      # 8080
 ```
 
 Thứ tự không bắt buộc. Service tự đọc mật khẩu DB và khoá JWT từ `.env` ở thư mục gốc, không cần cấu hình thêm.
 
 **Dùng IntelliJ:** mở thư mục `backend/` (không mở thư mục gốc), rồi chạy các run configuration có sẵn
-`AuthApplication`, `RestaurantApplication`, `OrderApplication`, `GatewayApplication`. Sửa `libs` thì chạy lại bước 3.2,
-rồi **Reload Maven** trong IntelliJ.
+`AuthApplication`, `RestaurantApplication`, `OrderApplication`, `NotificationApplication`, `GatewayApplication`. Sửa
+`libs` thì chạy lại bước 3.2, rồi **Reload Maven** trong IntelliJ.
 
 Kiểm tra:
 
@@ -256,6 +262,7 @@ curl http://localhost:8080/gateway/health
 curl http://localhost:8081/auth/.well-known/jwks.json
 curl http://localhost:8082/restaurant/health
 curl http://localhost:8083/order/health
+curl http://localhost:8086/notification/health
 ```
 
 Sửa code backend: dừng service vừa sửa (`Ctrl+C`, hoặc Stop trong IntelliJ) rồi chạy lại.
@@ -326,7 +333,7 @@ docker compose up -d --build
 Lệnh này làm ba việc:
 
 1. **Build lại image có code thay đổi.**
-   - Sửa `libs` hoặc `backend`: build lại cả 4 image backend (chung một lần Maven, khoảng 1–3 phút).
+   - Sửa `libs` hoặc `backend`: build lại cả 5 image backend (chung một lần Maven, khoảng 1–3 phút).
    - Chỉ sửa `frontend`: chỉ build lại image frontend.
 2. **Tạo lại container** dùng image mới. Container không đổi thì giữ nguyên.
 3. **Tạo lại postgres và kafka không có cổng 5432, 9094**, vì lệnh không có `-f docker-compose.dev.yml`. Dữ liệu
@@ -338,7 +345,7 @@ Chỉ build lại một service (vd. chỉ sửa auth):
 docker compose up -d --build auth
 ```
 
-Lệnh này vẫn chạy Maven cho cả 4 service, nhưng chỉ tạo lại container `fd-auth`.
+Lệnh này vẫn chạy Maven cho cả 5 service, nhưng chỉ tạo lại container `fd-auth`.
 
 ### 4.5. Kiểm tra
 
@@ -351,19 +358,19 @@ Lệnh này vẫn chạy Maven cho cả 4 service, nhưng chỉ tạo lại cont
 Làm lại mục 3: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka`, rồi chạy
 backend và frontend trên máy.
 
-Các container backend trong Docker có thể để chạy song song. Chúng không chiếm cổng trên máy và dùng chung database.
-Hoặc dừng chúng cho nhẹ máy:
+Trước khi chạy backend trên máy, dừng các container backend của cách 1. Chúng không chiếm cổng trên máy, nhưng
+notification trong Docker sẽ đọc chung sự kiện với notification trên máy (chỉ được chạy một cái):
 
 ```bash
-docker compose stop auth restaurant order gateway frontend
+docker compose stop auth restaurant order notification gateway frontend
 ```
 
 ---
 
 ## 5. Các lệnh Docker thường dùng
 
-Tên service dùng trong lệnh: `postgres`, `db-init`, `kafka`, `auth`, `restaurant`, `order`, `gateway`, `frontend`;
-thêm `kafka-ui` (chỉ có khi dùng `-f docker-compose.dev.yml --profile tools`).
+Tên service dùng trong lệnh: `postgres`, `db-init`, `kafka`, `auth`, `restaurant`, `order`, `notification`, `gateway`,
+`frontend`; thêm `kafka-ui` (chỉ có khi dùng `-f docker-compose.dev.yml --profile tools`).
 
 ### Chạy và dừng
 

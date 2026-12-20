@@ -29,6 +29,7 @@
         <module>fd-order-service</module>
         <module>fd-delivery-service</module>
         <module>fd-chat-service</module>
+        <module>fd-notification-service</module>
     </modules>
 
     <properties>

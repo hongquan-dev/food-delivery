@@ -162,6 +162,28 @@ services:
       retries: 3
       start_period: 60s
 
+  notification:
+    <<: *backend
+    build:
+      <<: *backend-build
+      args: { SERVICE: notification }
+    image: food-delivery/notification
+    container_name: fd-notification
+    environment: *database-env
+    volumes:
+      - ./docker/config/notification.properties:/app/config/application.properties:ro
+    # Waits for Kafka too: it consumes the events of the other services
+    depends_on:
+      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8086/notification/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+
   # Fetches the JWKS of auth at its first request, so it may start before auth
   gateway:
     <<: *backend

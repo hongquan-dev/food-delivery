@@ -17,11 +17,13 @@ Hai cách chạy, chung một database và một Kafka:
 Cả hệ thống trong Docker (docker compose up -d --build):
   trình duyệt ──► nginx :8000 ──(/api)──► gateway ──► auth, restaurant, order ──► postgres, kafka
                   (cổng duy nhất mở ra máy, chỉ 127.0.0.1)        (chỉ trong mạng Docker)
+                                          notification (chưa có route ở gateway) ──► postgres, kafka
 
 Code trên máy (chỉ hạ tầng trong Docker: postgres, db-init, kafka, docker-compose.dev.yml):
   frontend :5173 ──(/api, Vite proxy)──► gateway :8080 ──► auth :8081, restaurant :8082, order :8083
                                                             ├──► postgres 127.0.0.1:5432 (container)
                                                             └──► kafka    127.0.0.1:9094 (container)
+                                         notification :8086 (chưa có route ở gateway) ──► postgres, kafka
 
 libs ──(mvn install)──► ~/.m2 ──► common-lib của backend (trong Docker: build từ source cùng backend)
 ```
@@ -102,6 +104,7 @@ Sửa tới đâu chạy tới đó: frontend tự tải lại (Vite), backend r
    ./mvnw spring-boot:run -pl backend/fd-auth-service         # 8081
    ./mvnw spring-boot:run -pl backend/fd-restaurant-service   # 8082
    ./mvnw spring-boot:run -pl backend/fd-order-service        # 8083
+   ./mvnw spring-boot:run -pl backend/fd-notification-service # 8086
    ./mvnw spring-boot:run -pl backend/fd-gateway-service      # 8080
    ```
 
@@ -118,8 +121,10 @@ Sửa tới đâu chạy tới đó: frontend tự tải lại (Vite), backend r
 Client chỉ gọi qua gateway `8080`; port của các service khác là nội bộ. Bảng port và health check đầy đủ ở mục
 "Service Ports" trong [backend/README.md](backend/README.md).
 
-Hai cách chạy cùng lúc được (không trùng cổng) và dùng chung database, Kafka. Chạy `docker compose up -d` (không có
-file dev) thì postgres và kafka được tạo lại và đóng cổng `5432`, `9094`.
+Hai cách chạy dùng chung database, Kafka và không trùng cổng, nhưng trước khi chạy backend trên máy phải dừng các
+container backend (`docker compose stop auth restaurant order notification gateway frontend`): cùng lúc chỉ được có
+một notification-service, hai cái sẽ chia nhau sự kiện. Chạy `docker compose up -d` (không có file dev) thì postgres
+và kafka được tạo lại và đóng cổng `5432`, `9094`.
 
 Cổng `5432` trên máy phải trống: nếu máy đã cài PostgreSQL chạy như service (Windows: `postgresql-x64-<version>`), dừng
 service đó và đặt Startup type là Manual.
@@ -129,7 +134,7 @@ service đó và đặt Startup type là Manual.
 ```bash
 docker compose ps                         # trạng thái, cổng
 docker compose ps -a                      # kể cả container đã tắt: fd-db-init phải là Exited (0)
-docker compose logs -f auth               # log một service (postgres, db-init, kafka, auth, restaurant, order, gateway, frontend)
+docker compose logs -f auth               # log một service (postgres, db-init, kafka, auth, restaurant, order, notification, gateway, frontend)
 docker compose stop                       # dừng tất cả, giữ dữ liệu
 docker compose down -v                    # xoá container và dữ liệu (database, Kafka); lần chạy sau tạo lại database trống
 docker exec -it fd-postgres psql -U postgres -d FD_auth_db   # mở psql

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Health check in plain text, called directly on port 8086 (no gateway route yet) -->
+    <route>
+        <method>GET</method>
+        <path>/notification/health</path>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+</routes>

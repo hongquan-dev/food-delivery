@@ -12,6 +12,7 @@ postman/
 │                            GET_restaurant_restaurants_me.txt, POST_restaurant_restaurants_me_resubmit.txt,
 │                            GET_restaurant_admin_restaurants.txt,
 │                            POST_restaurant_admin_restaurants_{id}_approve.txt (và _reject, _suspend, _reactivate)
+├── fd-notification-service/ GET_notification_health.txt
 ├── fd-delivery-service/     GET_delivery_health.txt
 └── fd-chat-service/         GET_chat_health.txt
 ```

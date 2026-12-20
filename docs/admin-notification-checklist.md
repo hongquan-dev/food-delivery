@@ -314,11 +314,11 @@ Commit gợi ý: `feat(restaurant): publish outbox events to Kafka`
 
 ## Bước 7. Khung `fd-notification-service`
 
-- [ ] Module mới, thêm vào `backend/pom.xml`; dependency: `common-lib`, `fd-event-api`, `spring-kafka`,
-      `spring-boot-starter-websocket`, `spring-boot-maven-plugin`
+- [ ] Module mới, thêm vào `backend/pom.xml`; dependency: `common-lib`, `fd-event-api`, `spring-boot-starter-kafka`,
+      `spring-boot-starter-websocket` (hai starter loại Logback), `spring-boot-maven-plugin`
 - [ ] `application.properties` (lớp 1, theo mẫu restaurant): port 8086, `server.address=127.0.0.1`, tên
       `service-notification`, `spring.config.import`, datasource `FD_notification_db`, Flyway, `validate`,
-      `open-in-view=false`, API flow
+      `open-in-view=false`, API flow, `spring.kafka.bootstrap-servers=localhost:9094`
 - [ ] `NotificationApplication`, `NotificationController` với `GET /notification/health`, `api-routes.xml`
 - [ ] Migration `V1__create_notifications.sql`:
   - [ ] `notifications`: `id` (IdUtils), `type`, `recipient_role`, `recipient_user_id`, `data` JSONB, `source_event_id`,
@@ -328,8 +328,8 @@ Commit gợi ý: `feat(restaurant): publish outbox events to Kafka`
 - [ ] Entity `Notification`, `NotificationRead`, `ProcessedEvent`, enum `NotificationType`; repository
 - [ ] `ClockConfig`, `SchedulingConfig`
 - [ ] Docker: `backend/Dockerfile` (thêm module vào `-pl` và comment danh sách `SERVICE`), service `notification` trong
-      compose (`environment` gồm `*database-env` và `FRONTEND_PORT` cho origin ở bước 10; `depends_on` postgres
-      healthy, `db-init` completed, kafka healthy; healthcheck `curl /notification/health`),
+      compose (`environment: *database-env`; `depends_on` postgres healthy, `db-init` completed, kafka healthy;
+      healthcheck `curl /notification/health`),
       `docker/config/notification.properties` (`server.address=0.0.0.0`, datasource `postgres:5432`, `kafka:9092`)
 - [ ] Chạy trên máy: `backend/.run/NotificationApplication.run.xml` (theo mẫu `RestaurantApplication.run.xml`)
 - [ ] `postman/fd-notification-service/GET_notification_health.txt`, `postman/README.md`
@@ -432,7 +432,8 @@ Commit gợi ý: `feat(notification): add notification REST API for admins`
 ## Bước 10. WebSocket ở notification-service
 
 - [ ] `WebSocketProperties` (`notification.ws.*`): `allowed-origins` (lớp 1 `http://localhost:5173`; lớp 2
-      `http://localhost:${FRONTEND_PORT:8000}`, giống `auth.allowed-origins`), `allowed-roles=ADMIN`, `ping-interval=25s`, `max-lifetime=15m`,
+      `http://localhost:${FRONTEND_PORT:8000}`, giống `auth.allowed-origins`; compose truyền thêm `FRONTEND_PORT` cho
+      notification), `allowed-roles=ADMIN`, `ping-interval=25s`, `max-lifetime=15m`,
       `max-sessions-per-user=5`, giới hạn thời gian gửi và bộ đệm [D14]
 - [ ] `WebSocketConfig`: `/notification/ws`, Origin cho phép; thêm `/notification/ws` vào `api-flow.exclude-paths`
 - [ ] `UserHandshakeInterceptor`: đọc `X-User-Id`, `X-User-Role` vào session; thiếu -> 401, role không cho phép -> 403

@@ -37,7 +37,7 @@ việc là `backend/`, module hay thư mục gốc; trong Docker, compose truy�
 Ý nghĩa từng property có comment ngay trong `application.properties`; riêng `auth.*` xem thêm mục 8 của
 [fd-auth-service/README.md](fd-auth-service/README.md).
 
-## Chạy gateway, auth, order và restaurant
+## Chạy gateway, auth, order, restaurant và notification
 
 1. PostgreSQL ở `localhost:5432` và Kafka ở `localhost:9094`: ở thư mục gốc `food-delivery` chạy
    `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka` (cách 2 trong
@@ -50,6 +50,7 @@ việc là `backend/`, module hay thư mục gốc; trong Docker, compose truy�
    ./mvnw spring-boot:run -pl fd-auth-service       # 8081
    ./mvnw spring-boot:run -pl fd-order-service      # 8083
    ./mvnw spring-boot:run -pl fd-restaurant-service # 8082
+   ./mvnw spring-boot:run -pl fd-notification-service # 8086
    ./mvnw spring-boot:run -pl fd-gateway-service    # 8080
    ```
 
@@ -92,6 +93,7 @@ nhưng **không** port nào của backend được publish: trình duyệt chỉ
 | Order Service | `8083` | `GET http://localhost:8083/order/health` |
 | Delivery Service | `8084` | `GET http://localhost:8084/delivery/health` |
 | Chat Service | `8085` | `GET http://localhost:8085/chat/health` |
+| Notification Service | `8086` | `GET http://localhost:8086/notification/health` |
 
 Service nói chuyện với nhau qua gRPC (cần câu trả lời ngay) hoặc sự kiện Kafka (báo việc đã xảy ra, quy ước trong
 [docs/kafka-conventions.md](docs/kafka-conventions.md)); không có API HTTP nội bộ.
