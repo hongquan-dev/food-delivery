@@ -5,10 +5,12 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SynchronousSink;
+import reactor.netty.http.client.HttpClient;
 
 import java.net.URI;
 import java.text.ParseException;
@@ -32,6 +34,9 @@ import java.util.concurrent.atomic.AtomicReference;
  *       keys were ever fetched does the lookup fail with {@link JwksUnavailableException}.</li>
  * </ul>
  * Concurrent requests share one fetch in flight. Thread-safe.
+ *
+ * <p>Fetches with the gateway's {@link HttpClient} bean, so it looks up auth-service's name again like the routes do
+ * ({@code ServiceDnsConfig}).
  */
 @Component
 public class JwksKeyProvider implements PublicKeySource {
@@ -52,8 +57,8 @@ public class JwksKeyProvider implements PublicKeySource {
 
     private volatile Instant lastFetchStartedAt = Instant.EPOCH;
 
-    public JwksKeyProvider(GatewayAuthProperties properties, Clock clock) {
-        this.webClient = WebClient.create();
+    public JwksKeyProvider(GatewayAuthProperties properties, Clock clock, HttpClient httpClient) {
+        this.webClient = WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClient)).build();
         this.jwksUri = properties.jwksUri();
         this.cacheTtl = properties.jwksCacheTtl();
         this.refetchInterval = properties.refetchInterval();

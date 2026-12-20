@@ -94,8 +94,9 @@ function useAnnounce() {
 }
 
 /**
- * Backend thật: một WebSocket tới fd-notification-service trong lúc trang admin mở. Mở (và mỗi lần nối lại) thì tải
- * lại danh sách và số chưa đọc qua REST, nên tin bị lỡ lúc mất kết nối không làm sai dữ liệu.
+ * Backend thật: một WebSocket tới fd-notification-service trong lúc trang admin mở. Lần mở đầu tải lại danh sách và số
+ * chưa đọc qua REST; mỗi lần nối lại tải lại mọi dữ liệu admin (cả danh sách quán chờ duyệt), nên tin bị lỡ lúc mất
+ * kết nối không làm sai dữ liệu.
  *
  * <p>Nối lại khi kết nối đóng:
  * <ul>
@@ -120,8 +121,11 @@ function useLiveNotifications() {
     let timer: number | undefined
     let attempt = 0
     let disposed = false
+    let openedBefore = false
 
     const reload = () => void queryClient.invalidateQueries({ queryKey: notificationKeys.all() })
+    // Tin bị lỡ lúc mất kết nối cũng làm cũ các dữ liệu admin khác (vd. số quán chờ duyệt), không chỉ thông báo
+    const reloadAll = () => void queryClient.invalidateQueries({ queryKey: adminKeys.all })
     const retryLater = () => {
       timer = window.setTimeout(connect, Math.min(1000 * 2 ** attempt++, MAX_RETRY_DELAY_MS))
     }
@@ -140,7 +144,9 @@ function useLiveNotifications() {
 
       ws.onopen = () => {
         openedAt = Date.now()
-        reload()
+        if (openedBefore) reloadAll()
+        else reload()
+        openedBefore = true
       }
       ws.onmessage = (event) => {
         const message = parseMessage(event.data)

@@ -151,7 +151,7 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `api/admin.api.ts` | Bản HTTP: danh sách và duyệt quán gọi fd-restaurant-service, thông báo (trang theo cursor, số chưa đọc, chi tiết, đọc / chưa đọc / đọc hết) gọi fd-notification-service, số quán chờ duyệt ở tổng quan đếm từ backend, các hàm khác lấy từ `adminMock`; mock khi `env.useMock` |
 | `hooks/use-admin.ts` | `adminKeys`, query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi; `adminErrorMessage` theo mã lỗi |
 | `hooks/use-notifications.ts` | Thông báo: danh sách `useInfiniteQuery` (20 cái, "Xem thêm", lọc chưa đọc ở backend), số chưa đọc, chi tiết theo ID, đọc / chưa đọc / đọc hết cập nhật cache trước; chèn thông báo mới tới vào cache; chỉ hỏi lại định kỳ ở chế độ mock |
-| `hooks/use-notification-socket.ts` | `useNotificationSocket`, gọi một lần trong `AdminLayout`: WebSocket `/api/notification/ws` (mở / nối lại thì tải lại qua REST, tin mới -> cache + toast "Xem" + làm mới số quán chờ duyệt, nối lại theo close code); chế độ mock thì báo thông báo mới thấy khi hỏi lại |
+| `hooks/use-notification-socket.ts` | `useNotificationSocket`, gọi một lần trong `AdminLayout`: WebSocket `/api/notification/ws` (mở thì tải lại thông báo, nối lại thì mọi dữ liệu admin, qua REST; tin mới -> cache + toast "Xem" + làm mới số quán chờ duyệt, nối lại theo close code); chế độ mock thì báo thông báo mới thấy khi hỏi lại |
 | `types.ts` | `AdminRestaurant` khớp `RestaurantDto`, `AdminNotification` / `NotificationPage` khớp DTO của notification-service (`data` theo loại: `NotificationDataByType`); hình dạng dự kiến: `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminOverview` |
 | `status.ts` | Nhãn + màu badge của từng trạng thái quán, hồ sơ tài xế, đơn |
 | `notifications.ts` | Nhãn, icon, trang xử lý của từng loại thông báo; tiêu đề, tóm tắt, nội dung, bảng thông tin dựng từ `type` + `data` (loại lạ có câu mặc định); đường dẫn chi tiết, nhóm theo ngày |
@@ -254,7 +254,8 @@ vẫn là mock. Ở chế độ mock không mở WebSocket: thông báo hỏi l�
 ```
 AdminLayout -> useNotificationSocket -> ws(s)://<host>/api/notification/ws (cookie access_token gửi kèm)
    -> Vite / nginx (bỏ /api) -> gateway (JwtAuth) -> notification-service
-   mở / nối lại        -> tải lại danh sách và số chưa đọc qua REST
+   mở lần đầu          -> tải lại danh sách và số chưa đọc qua REST
+   nối lại             -> tải lại mọi dữ liệu admin (cả số quán chờ duyệt), vì tin bị lỡ lúc mất kết nối
    NOTIFICATION_CREATED -> chèn vào trang đầu của cache, số chưa đọc +1, toast "Xem", làm mới số quán chờ duyệt
    READ_STATE_CHANGED   -> tải lại danh sách và số chưa đọc (tab khác của cùng admin vừa đổi trạng thái đọc)
    đóng 4001 -> nối lại ngay; chưa từng mở -> authApi.me() (axios refresh) rồi nối lại sau 1s, 2s... tối đa 30s;

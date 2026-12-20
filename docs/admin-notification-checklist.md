@@ -496,34 +496,34 @@ Commit gợi ý: `feat(gateway): route notification WebSocket through the gatewa
 
 ## Bước 12. Frontend dùng API thật và WebSocket
 
-- [ ] `features/admin/types.ts`: `AdminNotification` = `{ id, type, data, createdAt, readAt }`, kiểu `data` theo từng
+- [x] `features/admin/types.ts`: `AdminNotification` = `{ id, type, data, createdAt, readAt }`, kiểu `data` theo từng
       loại, `NotificationPage`
-- [ ] `features/admin/notifications.ts`: dựng tiêu đề, tóm tắt, nội dung, bảng thông tin từ `type` + `data` [D10];
+- [x] `features/admin/notifications.ts`: dựng tiêu đề, tóm tắt, nội dung, bảng thông tin từ `type` + `data` [D10];
       loại lạ có câu mặc định
-- [ ] `admin.api.ts`: các hàm thông báo gọi REST thật; `admin.mock.ts` và `mocks/data/admin.ts` đổi theo hình dạng mới,
+- [x] `admin.api.ts`: các hàm thông báo gọi REST thật; `admin.mock.ts` và `mocks/data/admin.ts` đổi theo hình dạng mới,
       chỉ còn hai loại [D19]; cùng chữ ký
-- [ ] Hook: danh sách bằng `useInfiniteQuery` (20 cái, "Xem thêm"), `useUnreadCount`, chi tiết theo ID
+- [x] Hook: danh sách bằng `useInfiniteQuery` (20 cái, "Xem thêm"), `useUnreadCount`, chi tiết theo ID
       (`GET /{id}` khi không có trong trang đã tải), đọc / chưa đọc / đọc hết
-- [ ] `useNotificationSocket` trong `AdminLayout` (thay cho hỏi lại định kỳ và `useNotificationAlerts`):
-  - [ ] Mở `ws(s)://<host>/api/notification/ws` dựng từ `VITE_API_BASE_URL`: giá trị tương đối (`/api`, cả hai cách
+- [x] `useNotificationSocket` trong `AdminLayout` (thay cho hỏi lại định kỳ và `useNotificationAlerts`):
+  - [x] Mở `ws(s)://<host>/api/notification/ws` dựng từ `VITE_API_BASE_URL`: giá trị tương đối (`/api`, cả hai cách
         chạy) thì ghép với `location.host`, `wss` khi trang là `https`; giá trị là URL đầy đủ thì đổi `http` thành
         `ws`. Cùng một code chạy qua Vite `:5173` và nginx `:8000`
-  - [ ] `onopen`: tải lại danh sách và số chưa đọc
-  - [ ] `NOTIFICATION_CREATED`: chèn vào trang đầu của cache, cập nhật số chưa đọc, toast "Xem", làm mới số quán chờ
+  - [x] `onopen`: tải lại danh sách và số chưa đọc
+  - [x] `NOTIFICATION_CREATED`: chèn vào trang đầu của cache, cập nhật số chưa đọc, toast "Xem", làm mới số quán chờ
         duyệt
-  - [ ] `READ_STATE_CHANGED`: tải lại danh sách và số chưa đọc
-  - [ ] Đóng `4001`: kết nối lại ngay; đóng mà chưa từng mở: gọi `authApi.me()` (axios tự refresh) rồi kết nối lại
+  - [x] `READ_STATE_CHANGED`: tải lại danh sách và số chưa đọc
+  - [x] Đóng `4001`: kết nối lại ngay; đóng mà chưa từng mở: gọi `authApi.me()` (axios tự refresh) rồi kết nối lại
         sau 1s, 2s, 4s… tối đa 30s; rời trang admin hoặc đăng xuất thì đóng
-  - [ ] Chế độ mock: không mở socket, hỏi lại định kỳ [D19]
-- [ ] Trang `/admin/notifications`: nút "Xem thêm"; lọc "Chưa đọc" gọi `unreadOnly`; chip chỉ hiện số cho "Chưa đọc";
+  - [x] Chế độ mock: không mở socket, hỏi lại định kỳ [D19]
+- [x] Trang `/admin/notifications`: nút "Xem thêm"; lọc "Chưa đọc" gọi `unreadOnly`; chip chỉ hiện số cho "Chưa đọc";
       chuông dùng số chưa đọc từ API và 5 cái đầu
-- [ ] `frontend/ARCHITECTURE.md` (file, luồng, mục 6: tin WebSocket và close code là hợp đồng với backend)
+- [x] `frontend/ARCHITECTURE.md` (file, luồng, mục 6: tin WebSocket và close code là hợp đồng với backend)
 
 **Kiểm tra:**
-- [ ] `npm run typecheck && npm run lint && npx prettier --check "src/**/*.{ts,tsx,css}" && npm run build`
-- [ ] `VITE_USE_MOCK=true`: chuông, danh sách, chi tiết, "Xem thêm", lọc chạy như trước với dữ liệu giả
-- [ ] Giao diện theo `docs/design/ui-guide.md`, chạy tốt ở 360px
-- [ ] Đạt
+- [x] `npm run typecheck && npm run lint && npx prettier --check "src/**/*.{ts,tsx,css}" && npm run build`
+- [x] `VITE_USE_MOCK=true`: chuông, danh sách, chi tiết, "Xem thêm", lọc chạy như trước với dữ liệu giả
+- [x] Giao diện theo `docs/design/ui-guide.md`, chạy tốt ở 360px
+- [x] Đạt
 
 Commit gợi ý: `feat(frontend): load admin notifications from the API and receive them over WebSocket`
 
@@ -535,22 +535,22 @@ Dừng mọi service backend và `npm run dev` đang chạy trên máy. Chạy `
 (healthy), dùng `http://localhost:8000`, hai trình duyệt (hoặc một cửa sổ ẩn danh) cho `admin01`, `admin02`, một
 trình duyệt cho chủ quán.
 
-- [ ] `./mvnw clean install` ở gốc pass (ghi lại số test từng module); lệnh kiểm tra frontend pass
-- [ ] Hai admin mở trang; chủ quán tạo quán: trong 1–2 giây cả hai admin thấy chuông +1, toast, số quán chờ duyệt tăng
-- [ ] Từ chối quán, chủ quán gửi lại: thông báo "gửi duyệt lại" có lý do lần trước
-- [ ] `admin01` đọc: chỉ `admin01` hết chấm chưa đọc; tab khác của `admin01` cập nhật theo (`READ_STATE_CHANGED`)
-- [ ] `docker stop fd-kafka`, chủ quán tạo quán: thành công; `docker start fd-kafka`: thông báo tới
-- [ ] `docker stop fd-notification`, tạo quán, `docker start fd-notification`: thông báo tới, không trùng
-- [ ] Admin tắt mạng (DevTools offline) rồi bật lại: socket tự nối lại, thông báo tạo trong lúc mất mạng có trong danh
+- [x] `./mvnw clean install` ở gốc pass (ghi lại số test từng module); lệnh kiểm tra frontend pass
+- [x] Hai admin mở trang; chủ quán tạo quán: trong 1–2 giây cả hai admin thấy chuông +1, toast, số quán chờ duyệt tăng
+- [x] Từ chối quán, chủ quán gửi lại: thông báo "gửi duyệt lại" có lý do lần trước
+- [x] `admin01` đọc: chỉ `admin01` hết chấm chưa đọc; tab khác của `admin01` cập nhật theo (`READ_STATE_CHANGED`)
+- [x] `docker stop fd-kafka`, chủ quán tạo quán: thành công; `docker start fd-kafka`: thông báo tới
+- [x] `docker stop fd-notification`, tạo quán, `docker start fd-notification`: thông báo tới, không trùng
+- [x] Admin tắt mạng (DevTools offline) rồi bật lại: socket tự nối lại, thông báo tạo trong lúc mất mạng có trong danh
       sách
-- [ ] Đặt tạm `auth.jwt.access-ttl=1m` và `notification.ws.max-lifetime=1m`: để trang mở vài phút, socket nối lại,
+- [x] Đặt tạm `auth.jwt.access-ttl=1m` và `notification.ws.max-lifetime=1m`: để trang mở vài phút, socket nối lại,
       vẫn nhận thông báo, không bị đăng xuất
-- [ ] Admin không mở trang khi chủ quán gửi; mở sau: thấy thông báo trong danh sách, số chưa đọc đúng
-- [ ] Hơn 20 thông báo: "Xem thêm" tải tiếp đúng
-- [ ] Mở `ws://localhost:8000/api/notification/ws` từ một trang ở origin khác: bị từ chối
-- [ ] Tìm một request ID của lần tạo quán: thấy ở gateway, restaurant và notification
-- [ ] Trả các cấu hình đặt tạm về giá trị cũ
-- [ ] Đạt
+- [x] Admin không mở trang khi chủ quán gửi; mở sau: thấy thông báo trong danh sách, số chưa đọc đúng
+- [x] Hơn 20 thông báo: "Xem thêm" tải tiếp đúng
+- [x] Mở `ws://localhost:8000/api/notification/ws` từ một trang ở origin khác: bị từ chối
+- [x] Tìm một request ID của lần tạo quán: thấy ở gateway, restaurant và notification
+- [x] Trả các cấu hình đặt tạm về giá trị cũ
+- [x] Đạt
 
 ---
 
@@ -559,28 +559,28 @@ trình duyệt cho chủ quán.
 Làm đúng theo `HowToStart.md` mục 3, như một người mới đọc hướng dẫn lần đầu; chỗ nào phải làm khác hướng dẫn thì sửa
 hướng dẫn.
 
-- [ ] `docker compose stop auth restaurant order notification gateway frontend` (theo mục 4.6 của `HowToStart.md`)
-- [ ] `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka`: `fd-postgres`,
+- [x] `docker compose stop auth restaurant order notification gateway frontend` (theo mục 4.6 của `HowToStart.md`)
+- [x] `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka`: `fd-postgres`,
       `fd-kafka` (healthy), `fd-db-init` `Exited (0)`, cổng `127.0.0.1:5432`, `127.0.0.1:9094`
-- [ ] Chạy 5 service trên máy bằng run configuration trong IntelliJ (một lần) và bằng `./mvnw spring-boot:run` (một
+- [x] Chạy 5 service trên máy bằng run configuration trong IntelliJ (một lần) và bằng `./mvnw spring-boot:run` (một
       lần); `curl` health của cả 5 trả 200
-- [ ] `npm run dev`, mở `http://localhost:5173`: DevTools > Network > WS thấy `/api/notification/ws` `101`
-- [ ] Chủ quán tạo quán: admin thấy chuông +1 và toast trong 1–2 giây; gửi lại sau khi bị từ chối: có lý do lần trước
-- [ ] `admin01` đọc ở một tab: tab khác của `admin01` cập nhật, `admin02` không đổi
-- [ ] Dừng `NotificationApplication`, tạo quán, chạy lại: socket tự nối lại, thông báo tới, không trùng
-- [ ] `docker compose stop kafka`, tạo quán (vẫn thành công), `docker compose start kafka`: thông báo tới; restaurant
+- [x] `npm run dev`, mở `http://localhost:5173`: DevTools > Network > WS thấy `/api/notification/ws` `101`
+- [x] Chủ quán tạo quán: admin thấy chuông +1 và toast trong 1–2 giây; gửi lại sau khi bị từ chối: có lý do lần trước
+- [x] `admin01` đọc ở một tab: tab khác của `admin01` cập nhật, `admin02` không đổi
+- [x] Dừng `NotificationApplication`, tạo quán, chạy lại: socket tự nối lại, thông báo tới, không trùng
+- [x] `docker compose stop kafka`, tạo quán (vẫn thành công), `docker compose start kafka`: thông báo tới; restaurant
       và notification trên máy tự nối lại Kafka, không cần restart
-- [ ] Log của gateway, restaurant, notification trên máy có cùng request ID của lần tạo quán
+- [x] Log của gateway, restaurant, notification trên máy có cùng request ID của lần tạo quán
 
 Chuyển qua lại, cùng một dữ liệu:
 
-- [ ] Từ cách 2 sang cách 1: dừng tiến trình trên máy, `docker compose up -d --build`: mọi container (healthy), thông
+- [x] Từ cách 2 sang cách 1: dừng tiến trình trên máy, `docker compose up -d --build`: mọi container (healthy), thông
       báo và trạng thái đọc tạo ở cách 2 vẫn còn ở `http://localhost:8000`; consumer group lag = 0, không thông báo trùng
-- [ ] Từ cách 1 về cách 2: làm lại các bước đầu của mục này, vẫn thấy dữ liệu tạo ở cách 1
-- [ ] Máy sạch (`docker compose down -v`): cách 2 chạy được ngay từ đầu, `db-init` tạo đủ bốn database
-- [ ] Không còn hướng dẫn nào trong `README.md`, `HowToStart.md`, `backend/README.md` nhắc "4 service", "ba
+- [x] Từ cách 1 về cách 2: làm lại các bước đầu của mục này, vẫn thấy dữ liệu tạo ở cách 1
+- [x] Máy sạch (`docker compose down -v`): cách 2 chạy được ngay từ đầu, `db-init` tạo đủ bốn database
+- [x] Không còn hướng dẫn nào trong `README.md`, `HowToStart.md`, `backend/README.md` nhắc "4 service", "ba
       database", lệnh `up -d postgres` thiếu `db-init kafka`
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `docs: complete the admin notification checklist`
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
+import reactor.netty.http.client.HttpClient;
 
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -145,7 +146,7 @@ class JwksKeyProviderTest {
         URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/jwks");
         GatewayAuthProperties properties = new GatewayAuthProperties(uri, "fd-auth-service", CACHE_TTL,
                 REFETCH_INTERVAL, Duration.ofSeconds(2), List.of());
-        return new JwksKeyProvider(properties, clock);
+        return new JwksKeyProvider(properties, clock, HttpClient.create());
     }
 
     // What auth-service publishes from now on: only the public halves, as JwksController does

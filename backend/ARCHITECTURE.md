@@ -152,6 +152,7 @@ Test của phần hỗ trợ gọi gRPC thật (in-process) qua `src/test/proto/
 | `GatewayApplication` | (gốc) | Entry point | (không cần) |
 | `GatewayController` | `controller` | `GET /gateway/health` | (không cần) |
 | `ClockConfig` | `config` | Bean `Clock`, để test dùng thời gian cố định | (không cần) |
+| `ServiceDnsConfig` | `config` | `HttpClientCustomizer`: giữ IP đã tra của tên service tối đa `gateway.dns-cache-ttl` (10s), để container bị tạo lại (IP mới) được tìm lại ngay; áp cho route HTTP, WebSocket và `JwksKeyProvider` | `ServiceDnsConfigTest` |
 | `JwtAuthGatewayFilterFactory` | `filter` | Filter `JwtAuth`: đọc cookie `access_token`, xoá `X-User-Id`/`X-User-Role` client gửi, gắn lại từ token; sai -> 401/503 | `JwtAuthGatewayFilterFactoryTest` |
 | `RequestIdGlobalFilter` | `filter` | Global filter chạy đầu tiên: `X-Request-Id` (của client nếu hợp lệ, không thì tạo mới) gửi xuống service và trả về client | `RequestIdGlobalFilterTest` |
 | `RateLimitGatewayFilterFactory` | `filter` | Filter `RateLimit`: giới hạn request theo IP client + path; quá -> 429 `TOO_MANY_REQUESTS` + `Retry-After` | `RateLimitGatewayFilterFactoryTest` |
