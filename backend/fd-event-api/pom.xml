@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.fooddelivery</groupId>
+        <artifactId>food-delivery-backend</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>fd-event-api</artifactId>
+    <name>food-delivery-event-api</name>
+    <description>Contracts of the Kafka events between the services: topic and header names, the JSON envelope, one
+        record per event, and the one JSON reader and writer both sides use</description>
+
+    <dependencies>
+        <!-- JSON of the events; optional, as every service already has it through Spring Boot (version from the BOM) -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

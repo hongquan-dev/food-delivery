@@ -230,9 +230,11 @@ Commit gợi ý: `feat(libs): add NOTIFICATION entity type`
   - [ ] `Topics`: `RESTAURANT_EVENTS = "restaurant.events.v1"`
   - [ ] `EventHeaders`: `event-type`, `x-request-id`
   - [ ] `EventEnvelope<T>` (record) [D5]
-  - [ ] `restaurant.RestaurantSubmittedForReview` (record, kèm hằng số tên và version của sự kiện)
-  - [ ] `EventJson`: envelope <-> chuỗi JSON, bỏ qua field lạ; JSON hỏng hoặc thiếu field bắt buộc ->
-        `InvalidEventException`
+  - [ ] `restaurant.RestaurantSubmittedForReview` (record, kèm hằng số tên và version của sự kiện; factory `created`,
+        `resubmitted` cho bước 5)
+  - [ ] `EventJson`: envelope <-> chuỗi JSON, bỏ qua field lạ; `read(json, expectedEventType, dataType)`: JSON hỏng,
+        thiếu field bắt buộc hoặc sai `eventType` -> `InvalidEventException`
+  - [ ] `Topics.deadLetter(topic, consumer)` -> `<topic>.<consumer>.DLT` (bước 8 dùng)
   - [ ] `InvalidEventException`: Javadoc nói rõ consumer coi nó là lỗi không thử lại [D8]
 - [ ] Test `EventJsonTest`: ghi rồi đọc lại ra cùng giá trị; field mới không làm lỗi; `occurredAt` dạng ISO UTC; JSON
       hỏng / thiếu `eventId` -> `InvalidEventException`

@@ -22,6 +22,7 @@
     <modules>
         <module>common-lib</module>
         <module>fd-grpc-api</module>
+        <module>fd-event-api</module>
         <module>fd-gateway-service</module>
         <module>fd-auth-service</module>
         <module>fd-restaurant-service</module>
@@ -109,6 +110,13 @@
                 <artifactId>fd-grpc-api</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
+            </dependency>
+
+            <!-- Contracts of the Kafka events (topics, envelope, event records), built by this project -->
+            <dependency>
+                <groupId>com.fooddelivery</groupId>
+                <artifactId>fd-event-api</artifactId>
+                <version>${project.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

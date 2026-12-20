@@ -23,7 +23,8 @@ Trạng thái hiện tại: gateway và auth-service đã có chức năng (đă
 Restaurant-service: chủ quán tạo quán (tự gửi duyệt) và gửi duyệt lại sau khi bị từ chối; admin duyệt, từ chối,
 tạm ẩn, mở lại quán (giới hạn theo role, mỗi bước ghi lịch sử). Order, delivery, chat mới chỉ có
 health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
-dùng chung, sẵn cho API gRPC đầu tiên. Chưa có sự kiện Kafka nào; quy ước đã có ở `docs/kafka-conventions.md`.
+dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` có hợp đồng của sự kiện đầu tiên
+(`RestaurantSubmittedForReview`), chưa service nào phát hay nhận; quy ước ở `docs/kafka-conventions.md`.
 
 ---
 
@@ -42,12 +43,15 @@ food-delivery-libs (~/.m2)
    spring-boot-starter-webmvc ─────────────► fd-delivery-service, fd-chat-service
 
    fd-grpc-api ── (chưa service nào dùng) ──► service có gRPC server / client sau này
+
+   fd-event-api ─ (chưa service nào dùng) ──► service phát / nhận sự kiện Kafka
 ```
 
 | Module | Port | Vai trò | Database |
 |---|---:|---|---|
 | `common-lib` | - | Không có code Java: gom dependency chung cho service Spring MVC (4 lib của `food-delivery-libs`, JPA, PostgreSQL, Flyway, Log4j2) và `log4j2-spring.xml` chung | - |
 | `fd-grpc-api` | - | Thư viện (jar), không chạy như service. Hợp đồng gRPC giữa service: file `.proto` trong `src/main/proto` (sinh code bằng `protobuf-maven-plugin`; hiện chưa có), `GrpcMetadataKeys`; và phần hỗ trợ gRPC dùng chung, tự đăng ký vào mọi service có gRPC server/client (`GrpcSupportAutoConfiguration`) | - |
+| `fd-event-api` | - | Thư viện (jar), không chạy như service. Hợp đồng sự kiện Kafka giữa service: tên topic (`Topics`), tên header (`EventHeaders`), envelope JSON (`EventEnvelope`), một record cho mỗi sự kiện, và cách đọc ghi JSON duy nhất (`EventJson`). Chỉ phụ thuộc Jackson (`optional`), không phụ thuộc Kafka hay Spring | - |
 | `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`; kiểm tra access token (`JwtAuth`) trước order và restaurant | - |
 | `fd-auth-service` | 8081 | Tài khoản, đăng nhập, phiên (refresh token), ký access token RS256, JWKS | `FD_auth_db` |
 | `fd-order-service` | 8083 | Đơn hàng (chưa có nghiệp vụ, chỉ có health check) | `FD_order_db` (chưa có bảng) |
@@ -62,7 +66,7 @@ Quy tắc phụ thuộc (không được phá):
   - **gRPC** khi cần câu trả lời ngay; hợp đồng chỉ nằm trong `fd-grpc-api`, quy ước
     [`docs/grpc-conventions.md`](docs/grpc-conventions.md).
   - **Sự kiện Kafka** khi báo "việc đã xảy ra", bên phát không chờ ai; hợp đồng (topic, envelope JSON, record sự kiện)
-    chỉ nằm trong module dùng chung `fd-event-api` (tạo cùng sự kiện đầu tiên), quy ước
+    chỉ nằm trong module dùng chung `fd-event-api`, quy ước
     [`docs/kafka-conventions.md`](docs/kafka-conventions.md).
     Bên phát ghi sự kiện vào bảng outbox trong cùng transaction rồi gửi sau; request không gọi Kafka trực tiếp.
 
@@ -75,8 +79,8 @@ Quy tắc phụ thuộc (không được phá):
 - `common-lib` chỉ chứa thứ **mọi** service nghiệp vụ cần; thư viện của riêng một service khai báo ở pom của service
   đó (vd. `spring-security-crypto`, `nimbus-jose-jwt` ở auth). `common-lib` có JPA: service dùng nó phải có database
   PostgreSQL riêng; service không có database thì không dùng `common-lib` (hoặc tách phần JPA ra module riêng).
-- Mỗi service (không phải `common-lib`, `fd-grpc-api`) khai báo `spring-boot-maven-plugin` để `package` ra jar chạy
-  được bằng `java -jar`.
+- Mỗi service (không phải `common-lib`, `fd-grpc-api`, `fd-event-api`) khai báo `spring-boot-maven-plugin` để
+  `package` ra jar chạy được bằng `java -jar`.
 - Comment trong mọi `pom.xml` chỉ một dòng.
 - Mọi starter kéo Logback (vd. gRPC) phải exclude `spring-boot-starter-logging`: dự án dùng Log4j2. Hai starter
   gRPC đã có sẵn exclusion trong `dependencyManagement` của `pom.xml` gốc, service chỉ khai báo `groupId` +
@@ -118,6 +122,17 @@ Phần hỗ trợ nằm ở package `com.fooddelivery.grpc.support`, đăng ký 
 Test của phần hỗ trợ gọi gRPC thật (in-process) qua `src/test/proto/test/v1/echo_service.proto`
 (`fooddelivery.test.v1.EchoService`): proto chỉ dùng cho test, không nằm trong jar, nên test không phụ thuộc hợp
 đồng của service nào. `src/main/proto` rỗng là hợp lệ (`failOnMissingSources=false`).
+
+### fd-event-api (`com.fooddelivery.event`)
+
+| Class / file | Vai trò | Test |
+|---|---|---|
+| `Topics` | Tên topic (`RESTAURANT_EVENTS` = `restaurant.events.v1`); `deadLetter(topic, consumer)` -> `<topic>.<consumer>.DLT` | `TopicsTest` |
+| `EventHeaders` | Tên header của mọi message: `event-type`, `x-request-id` | (hằng số) |
+| `EventEnvelope` | Record bọc mọi sự kiện: `eventId`, `eventType`, `eventVersion`, `occurredAt` (UTC), `producer`, `data`; thiếu field -> `IllegalArgumentException`; `create` sinh `eventId` | `EventEnvelopeTest` |
+| `EventJson` | Đọc ghi JSON duy nhất của sự kiện, mapper riêng: giờ ISO UTC, bỏ qua field lạ, giữ field `null`; `read` đọc sai, thiếu field, sai `eventType` -> `InvalidEventException` | `EventJsonTest` |
+| `InvalidEventException` | Message không đọc được thành sự kiện mong đợi; bên nhận không thử lại mà đẩy sang DLT | (không cần) |
+| `RestaurantSubmittedForReview` | (`event.restaurant`) Sự kiện chủ quán gửi duyệt: tạo quán (`created`, `fromStatus` `null`) hoặc gửi lại sau khi bị từ chối (`resubmitted`, `fromStatus` `REJECTED` + lý do cũ); `EVENT_TYPE`, `EVENT_VERSION` | `RestaurantSubmittedForReviewTest` |
 
 ### fd-gateway-service (`com.fooddelivery.gateway`)
 
