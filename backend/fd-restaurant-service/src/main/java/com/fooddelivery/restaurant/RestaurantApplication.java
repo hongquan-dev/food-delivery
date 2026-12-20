@@ -2,6 +2,7 @@ package com.fooddelivery.restaurant;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * Entry point of the restaurant service, which owns restaurants. Listens on port 8082 ({@code server.port} in
@@ -12,6 +13,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * route's JSON Schema, then the route's validator runs before the controller.
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class RestaurantApplication {
     public static void main(String[] args) {
         SpringApplication.run(RestaurantApplication.class, args);

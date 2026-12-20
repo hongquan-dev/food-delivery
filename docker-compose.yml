@@ -131,6 +131,7 @@ services:
     environment: *database-env
     volumes:
       - ./docker/config/restaurant.properties:/app/config/application.properties:ro
+    # No kafka here on purpose: the outbox keeps events until Kafka is up, so restaurant starts without it
     depends_on:
       postgres: { condition: service_healthy }
       db-init: { condition: service_completed_successfully }

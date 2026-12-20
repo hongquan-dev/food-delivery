@@ -177,7 +177,8 @@ Trình duyệt ──► fd-frontend (nginx) :8000
   `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`), rồi tắt; auth, restaurant, order chờ nó xong mới khởi
   động. Bảng do Flyway của từng service tạo khi service khởi động.
 - Kafka chạy một node (KRaft, không cần ZooKeeper), dữ liệu nằm trong volume `kafka-data`. Topic do service sở hữu nó
-  tạo khi khởi động; Kafka không tự tạo topic.
+  tạo khi khởi động (restaurant: `restaurant.events.v1`); Kafka không tự tạo topic. Service phát không chờ Kafka: sự
+  kiện nằm trong bảng `outbox_events` của nó, được gửi khi Kafka chạy, theo đúng thứ tự.
 - Image backend ([backend/Dockerfile](backend/Dockerfile)) build `libs` và 4 service từ source trong **một** lần Maven,
   không chạy test. Image chỉ chứa JRE và file jar.
 - Image frontend ([frontend/Dockerfile](frontend/Dockerfile)) chạy `npm run build`, rồi nginx phục vụ kết quả theo
@@ -438,6 +439,7 @@ Quy ước topic, message và cách kiểm tra một sự kiện: [backend/docs/
 | Service báo `password authentication failed` | Đã đổi `POSTGRES_PASSWORD` sau lần chạy đầu | `docker compose down -v` rồi chạy lại (mất dữ liệu) |
 | Service chạy trên máy báo `Connection refused` tới `localhost:5432` | Postgres đang chạy không có cổng (thiếu file dev) | Chạy lại lệnh ở mục 3.1 |
 | Service chạy trên máy log liên tục `Connection to node ... (localhost/127.0.0.1:9094) could not be established` | Kafka chưa chạy, chưa `(healthy)`, hoặc chạy không có cổng (thiếu file dev) | Chạy lại lệnh ở mục 3.1, chờ `fd-kafka` `(healthy)` |
+| Tạo quán xong nhưng không có message trong topic `restaurant.events.v1` | Restaurant không tới được Kafka; sự kiện nằm chờ trong `outbox_events`, log restaurant có `[OUTBOX] Could not publish` | `docker exec fd-postgres psql -U postgres -d FD_restaurant_db -c 'select id, attempts, last_error from outbox_events where published_at is null'`; sửa theo `last_error` (thường là Kafka tắt), relay tự gửi tiếp |
 | Service báo `database "FD_..._db" does not exist` | `db-init` chưa chạy từ khi database đó được thêm (cách 2 thiếu `db-init` trong lệnh) | Chạy lại lệnh ở mục 3.1 (hoặc `docker compose up -d db-init`) |
 | `docker compose up` dừng ở `service "db-init" didn't complete successfully` | Tạo database lỗi, thường do sai `POSTGRES_PASSWORD` | `docker compose logs db-init`; sai mật khẩu thì xem dòng `password authentication failed` bên dưới |
 | Đăng nhập trả `403` | Mở app bằng `127.0.0.1` thay vì `localhost` | Mở `http://localhost:8000` (hoặc `:5173` ở cách 2) |

@@ -139,7 +139,8 @@ docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list   
 Mỗi lần `up`, container chạy một lần `db-init` tạo database nào còn thiếu trong
 [`docker/postgres/create-databases.sql`](docker/postgres/create-databases.sql) (`FD_auth_db`, `FD_order_db`,
 `FD_restaurant_db`, `FD_notification_db`) rồi tắt; các service có database chờ nó xong mới khởi động. Bảng do Flyway
-của từng service tạo khi khởi động. Lệnh Kafka khác (đọc message, xem lag): mục 5 của [HowToStart.md](HowToStart.md).
+của từng service tạo khi khởi động. Service phát sự kiện khởi động được khi Kafka tắt: sự kiện chờ trong bảng outbox
+của nó tới khi Kafka chạy. Lệnh Kafka khác (đọc message, xem lag): mục 5 của [HowToStart.md](HowToStart.md).
 
 ## Build libs và backend
 

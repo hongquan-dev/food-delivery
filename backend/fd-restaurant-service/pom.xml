@@ -24,6 +24,17 @@
             <groupId>com.fooddelivery</groupId>
             <artifactId>fd-event-api</artifactId>
         </dependency>
+        <!-- KafkaTemplate and NewTopic for the outbox relay (spring-kafka + auto-config); Logback excluded for Log4j2 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
     </dependencies>
 
     <build>

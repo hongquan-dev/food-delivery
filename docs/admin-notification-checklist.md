@@ -278,18 +278,20 @@ Commit gợi ý: `feat(restaurant): write restaurant submission events to a tran
 
 ## Bước 6. Restaurant gửi outbox lên Kafka
 
-- [ ] `pom.xml`: `spring-kafka`
+- [ ] `pom.xml`: `spring-boot-starter-kafka` (Boot 4: `spring-kafka` + auto-config), loại Logback
 - [ ] Cấu hình lớp 1: `spring.kafka.bootstrap-servers=localhost:9094`, key/value `StringSerializer`, `acks=all`,
-      `enable.idempotence=true`; lớp 2 (`docker/config/restaurant.properties`): `kafka:9092`
+      `enable.idempotence=true`, giới hạn thời gian khi Kafka tắt (`max.block.ms`, `delivery.timeout.ms`, admin
+      `operation-timeout`, `close-timeout`); lớp 2 (`docker/config/restaurant.properties`): `kafka:9092`
 - [ ] `OutboxProperties` (`restaurant.outbox.*`: chu kỳ quét, kích thước lô, thời gian chờ ack, thời gian giữ dòng
       đã gửi, lịch dọn); kiểm tra giá trị lúc startup
 - [ ] `KafkaTopicConfig`: `NewTopic` cho `restaurant.events.v1` [D4]
 - [ ] `SchedulingConfig` (`@EnableScheduling`)
 - [ ] `OutboxRelay` [D3]: advisory lock, lấy lô, gửi `ProducerRecord` (key, header), chờ ack có timeout, đánh dấu; lỗi
-      thì ghi `attempts`, `last_error` và dừng lô; job dọn dòng đã gửi
+      thì ghi `attempts`, `last_error` (kèm nguyên nhân gốc) và dừng lô; xin `KafkaAdmin` tạo topic trước lần gửi đầu
+      nếu Kafka tắt lúc khởi động; job dọn dòng đã gửi
 - [ ] `docker-compose.yml`: restaurant **không** phụ thuộc Kafka để khởi động
 - [ ] Test: `OutboxRelayTest` (mock `KafkaTemplate`: gửi được thì đánh dấu; lỗi thì giữ nguyên và không gửi dòng sau;
-      không lấy được lock thì không làm gì; dọn đúng dòng quá hạn), `OutboxPropertiesTest`
+      không lấy được lock thì không làm gì; dọn đúng dòng quá hạn), `OutboxPropertiesTest`, `OutboxEventTest`
 - [ ] `backend/ARCHITECTURE.md`, README (property mới nếu cần nói)
 
 **Kiểm tra** (postgres + Kafka trong Docker, restaurant từ IDE):

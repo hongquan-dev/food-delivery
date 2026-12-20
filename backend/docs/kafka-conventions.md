@@ -219,8 +219,15 @@ Broker có hai listener: `kafka:9092` cho container trong mạng Docker, `localh
 (chỉ mở khi chạy kèm `docker-compose.dev.yml`, trên `127.0.0.1`). Client hỏi broker rồi nối tới địa chỉ broker trả về,
 nên mỗi bên phải dùng đúng listener của mình.
 
+Dependency: `spring-boot-starter-kafka` (Spring Boot 4 tách auto-config Kafka ra module riêng, chỉ `spring-kafka` thì
+không có `KafkaTemplate`), loại `spring-boot-starter-logging` như các starter khác (dự án dùng Log4j2).
+
 Bên phát (lớp 1): `spring.kafka.producer.key-serializer`, `value-serializer` = `StringSerializer`,
-`spring.kafka.producer.acks=all`, `spring.kafka.producer.properties.enable.idempotence=true`.
+`spring.kafka.producer.acks=all`, `spring.kafka.producer.properties[enable.idempotence]=true`. Thêm các giới hạn
+thời gian để relay không đứng lâu khi Kafka tắt (mẫu: `application.properties` của `fd-restaurant-service`):
+`max.block.ms=5000` (chờ metadata), `request.timeout.ms=10000`, `delivery.timeout.ms=15000` (producer tự bỏ một lần
+gửi), `spring.kafka.admin.operation-timeout=5s`, `close-timeout=1s` (kiểm tra topic); `<service>.outbox.send-timeout` (mặc định `20s`)
+phải lớn hơn `delivery.timeout.ms`, để producer luôn tự trả lỗi trước và không còn bản gửi treo trong bộ đệm.
 
 Bên nhận (lớp 1): `spring.kafka.consumer.group-id`, `auto-offset-reset=earliest`, `enable-auto-commit=false`, key và
 value `StringDeserializer`, `spring.kafka.listener.ack-mode=record`.
