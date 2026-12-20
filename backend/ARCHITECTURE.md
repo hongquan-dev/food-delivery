@@ -28,7 +28,8 @@ dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` 
 topic `restaurant.events.v1`; notification-service nhận nó và tạo một thông báo cho mọi admin (chống trùng, payload
 hỏng sang DLT); quy ước ở `docs/kafka-conventions.md`. Notification-service có API cho admin qua gateway (danh sách
 theo cursor, số chưa đọc, chi tiết, đọc / chưa đọc / đọc hết, trạng thái đọc riêng từng người) và xoá thông báo cũ hơn
-90 ngày; chưa có WebSocket.
+90 ngày; WebSocket `/notification/ws` đẩy thông báo mới và thay đổi trạng thái đọc xuống admin đang mở trang (gọi thẳng
+cổng 8086, chưa có route ở gateway).
 
 ---
 
@@ -53,7 +54,7 @@ food-delivery-libs (~/.m2)
                                      └──────► fd-notification-service (nhận: listener -> thông báo, DLT)
    spring-boot-starter-kafka ───────────────► fd-restaurant-service (KafkaTemplate, KafkaAdmin của relay),
                                               fd-notification-service (@KafkaListener, gửi DLT)
-   spring-boot-starter-websocket ───────────► fd-notification-service (đẩy thông báo xuống trình duyệt; chưa dùng)
+   spring-boot-starter-websocket ───────────► fd-notification-service (WebSocket /notification/ws)
 ```
 
 | Module | Port | Vai trò | Database |
@@ -265,6 +266,14 @@ tạo quán ──SUBMITTED──> PENDING ──approve──> ACTIVE ──sus
 | Class | Package | Vai trò | Test |
 |---|---|---|---|
 | `NotificationApplication` | (gốc) | Entry point | (không cần) |
+| `WebSocketProperties` | `config` | `notification.ws.*`: origin cho phép, role cho phép (`ADMIN`), chu kỳ ping 25s, thời gian sống 15 phút, tối đa 5 kết nối mỗi user, giới hạn thời gian gửi và bộ đệm; sai -> không khởi động | `WebSocketPropertiesTest` |
+| `WebSocketConfig` | `config` | `@EnableWebSocket`: WebSocket thuần tại `/notification/ws`, kiểm tra `Origin` theo `allowed-origins` (lạ -> 403), rồi `UserHandshakeInterceptor`, rồi `NotificationSocketHandler`; path nằm trong `api-flow.exclude-paths` | (không cần) |
+| `UserHandshakeInterceptor` | `websocket` | Handshake: `X-User-Id` / `X-User-Role` của gateway vào thuộc tính session; thiếu hoặc sai -> 401, role ngoài `allowed-roles` -> 403 | `UserHandshakeInterceptorTest` |
+| `NotificationSocketHandler` | `websocket` | Mở kết nối: bọc `ConcurrentWebSocketSessionDecorator`, đăng ký vào `SessionRegistry`, quá số kết nối thì đóng cái cũ nhất `1008`; đóng hoặc lỗi thì gỡ; tin client gửi bị bỏ qua | `NotificationSocketHandlerTest` |
+| `SessionRegistry` | `websocket` | Kết nối đang mở theo user và role (thread-safe), trả kết nối cũ nhất vượt giới hạn, `close` = gỡ + đóng | `SessionRegistryTest` |
+| `NotificationPusher` | `websocket` | `@TransactionalEventListener(AFTER_COMMIT)`: `NotificationCreated` -> `NOTIFICATION_CREATED` cho kết nối của role / user nhận, `ReadStateChanged` -> `READ_STATE_CHANGED` cho kết nối của user đó; kết nối gửi lỗi bị đóng, không ném lỗi | `NotificationPusherTest` |
+| `SocketHeartbeat` | `websocket` | `@Scheduled` mỗi `ping-interval`: ping từng kết nối; kết nối quá `max-lifetime` -> đóng `4001`; ping lỗi -> đóng | `SocketHeartbeatTest` |
+| `SocketMessage` | `websocket` | Tin JSON server gửi: `{"type":"NOTIFICATION_CREATED","notification":{...}}`, `{"type":"READ_STATE_CHANGED"}` | (record) |
 | `NotificationController` | `controller` | `GET /notification/health`; API của người nhận dưới `/notification/notifications` (`<roles>ADMIN</roles>`): danh sách, số chưa đọc, chi tiết, đọc, chưa đọc, đọc hết; người gọi từ `X-User-Id` / `X-User-Role` | `NotificationControllerTest` |
 | `NotificationValidator` | `validation` | `validateList`: `size` 1-50, `before` số dương, `unreadOnly` đúng `true` / `false`, sai -> 400 `INVALID_QUERY_PARAMETERS` (mỗi tham số một field lỗi); `validateId`: `{id}` số dương, sai -> 400 `INVALID_NOTIFICATION_ID` | `NotificationValidatorTest` |
 | `ClockConfig` | `config` | Bean `Clock` (UTC), để test dùng thời gian cố định | (bean) |
@@ -384,6 +393,22 @@ service nhận:  XxxEventListener (consumer group = tên module): header x-reque
 Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùng bằng `eventId`. Request ID đi theo header
 `x-request-id`, nên một ID cho thấy log ở gateway, service phát và service nhận.
 
+### WebSocket của notification
+
+Chỉ server gửi xuống, mọi thao tác của người dùng đi REST. Kết nối lại thì client tải lại danh sách qua REST, nên tin
+bị lỡ lúc mất kết nối không làm sai dữ liệu.
+
+```
+handshake:  GET /notification/ws (Upgrade) -> Origin trong notification.ws.allowed-origins (lạ -> 403)
+            -> UserHandshakeInterceptor: X-User-Id / X-User-Role (thiếu -> 401, role không cho phép -> 403)
+            -> NotificationSocketHandler -> SessionRegistry (quá 5 kết nối / user: đóng cái cũ nhất 1008)
+đẩy:        NotificationService (@Transactional) phát NotificationCreated / ReadStateChanged
+            -> commit -> NotificationPusher -> kết nối của role / user nhận (gửi lỗi: đóng kết nối đó)
+giữ sống:   SocketHeartbeat mỗi 25s: ping; mở quá 15 phút (hạn access token) -> đóng 4001, client nối lại
+```
+
+Một instance giữ kết nối của chính nó; giai đoạn này chỉ chạy một notification-service nên mọi admin đều nối vào nó.
+
 ---
 
 ## 5. Database
@@ -423,7 +448,8 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   (`AuthProperties`: JWT, cookie, thời hạn token, origin cho phép), `auth.login.*` (`LoginThrottleProperties`),
   `auth.cleanup.*` (`CleanupProperties`, lịch chạy `auth.cleanup.cron`), `restaurant.outbox.*` (`OutboxProperties`,
   lịch chạy `poll-interval`, `cleanup-cron`), `notification.*` (`NotificationProperties`, lịch chạy
-  `notification.cleanup-cron`), `gateway.auth.*` (`GatewayAuthProperties`),
+  `notification.cleanup-cron`), `notification.ws.*` (`WebSocketProperties`, lịch ping
+  `notification.ws.ping-interval`), `gateway.auth.*` (`GatewayAuthProperties`),
   `gateway.rate-limit.*` (`RateLimitProperties`), `api-flow.*` (thư viện).
 - Route của gateway: `spring.cloud.gateway.server.webflux.routes[*]` trong `application.properties` của gateway; route
   cần đăng nhập thêm `filters[0]=JwtAuth`, route cần chống spam thêm `RateLimit`.
@@ -458,6 +484,9 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
 - **Mã lỗi** gửi client (`USER_ALREADY_EXISTS`, `TOKEN_EXPIRED`, `AUTH_UNAVAILABLE`, `INVALID_STATUS_TRANSITION`,
   `NOTIFICATION_NOT_FOUND`, `INVALID_NOTIFICATION_ID`, `INVALID_QUERY_PARAMETERS`...): client và service khác rẽ nhánh
   theo chúng.
+- **WebSocket `/notification/ws`** (frontend dựa vào): tin JSON `SocketMessage` với `type` `NOTIFICATION_CREATED`
+  (kèm `notification` cùng dạng với REST) hoặc `READ_STATE_CHANGED`; close code `4001` (hết thời gian sống, nối lại
+  sau khi refresh token) và `1008` (quá số kết nối của một user). Chỉ thêm loại tin hay field mới, không đổi tên.
 - **Migration đã commit** không sửa, không xoá.
 
 ---

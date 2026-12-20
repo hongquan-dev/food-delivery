@@ -169,7 +169,10 @@ services:
       args: { SERVICE: notification }
     image: food-delivery/notification
     container_name: fd-notification
-    environment: *database-env
+    environment:
+      <<: *database-env
+      # Origin of nginx as the browser sees it, for notification.ws.allowed-origins
+      FRONTEND_PORT: ${FRONTEND_PORT:-8000}
     volumes:
       - ./docker/config/notification.properties:/app/config/application.properties:ro
     # Waits for Kafka too: it consumes the events of the other services

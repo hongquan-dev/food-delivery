@@ -117,25 +117,25 @@ vậy dữ liệu và topic dùng chung, và thiếu database thì `db-init` t�
 
 ## Bước 1. Quy ước và tài liệu (chưa có code)
 
-- [ ] `backend/CLAUDE.md`: mục "gRPC giữa các service" đổi thành giao tiếp giữa service gồm hai đường [D1]; câu "Service
+- [x] `backend/CLAUDE.md`: mục "gRPC giữa các service" đổi thành giao tiếp giữa service gồm hai đường [D1]; câu "Service
       gọi nhau chỉ qua gRPC" ở mục cURL sửa theo; thêm trỏ tới `docs/kafka-conventions.md`
-- [ ] `backend/ARCHITECTURE.md`: mục 2 (quy tắc phụ thuộc), mục 4 (thêm luồng "Sự kiện giữa service"), mục 7 (hợp đồng
+- [x] `backend/ARCHITECTURE.md`: mục 2 (quy tắc phụ thuộc), mục 4 (thêm luồng "Sự kiện giữa service"), mục 7 (hợp đồng
       topic, envelope, header), mục 8 (việc thường gặp: "Phát / nhận sự kiện")
-- [ ] `backend/docs/kafka-conventions.md` (mới): đặt tên topic `<domain>.events.v<n>`, key, envelope, header, quy tắc
+- [x] `backend/docs/kafka-conventions.md` (mới): đặt tên topic `<domain>.events.v<n>`, key, envelope, header, quy tắc
       tiến hoá hợp đồng [D5][D6], outbox và relay [D2][D3], consumer chống trùng, ack, phân loại lỗi, DLT [D8], cấu
       hình producer/consumer mặc định, cách viết test
-- [ ] `CLAUDE.md` gốc: thư mục `docs/` (kế hoạch, checklist dùng chung nhiều phần); Kafka trong danh sách Docker
+- [x] `CLAUDE.md` gốc: thư mục `docs/` (kế hoạch, checklist dùng chung nhiều phần); Kafka trong danh sách Docker
       (không publish trong `docker-compose.yml`); database mới thêm vào `docker/postgres/create-databases.sql` [D20];
       thay đổi Docker hay cấu hình phải chạy được cả hai cách, cập nhật `HowToStart.md` cùng lúc [D21]
 
-- [ ] Các câu "service gọi nhau chỉ qua gRPC" còn lại: `backend/README.md` (cuối mục "Service Ports"),
+- [x] Các câu "service gọi nhau chỉ qua gRPC" còn lại: `backend/README.md` (cuối mục "Service Ports"),
       `backend/postman/README.md` (đoạn URL), `backend/docs/grpc-conventions.md` (bảng "Không làm"). Checklist cũ trong
       `backend/docs/` là nhật ký, giữ nguyên
 
 **Kiểm tra:** đọc lại các file trên, không còn câu nào nói "chỉ gRPC" mâu thuẫn với [D1] (`grep -rn "chỉ qua gRPC"
 backend --include=*.md` chỉ còn trong checklist cũ); ví dụ trong `kafka-conventions.md` khớp bảng quyết định;
 `./mvnw test -pl backend/common-lib` pass (`ArchitectureDocTest` đọc `ARCHITECTURE.md`).
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `docs: allow Kafka events between services and add Kafka conventions`
 
@@ -143,68 +143,68 @@ Commit gợi ý: `docs: allow Kafka events between services and add Kafka conven
 
 ## Bước 2. Kafka và database mới trong Docker
 
-- [ ] `docker-compose.yml`: service `kafka` (`apache/kafka`, ghi tag 4.x cụ thể, không dùng `latest`),
+- [x] `docker-compose.yml`: service `kafka` (`apache/kafka`, ghi tag 4.x cụ thể, không dùng `latest`),
       `container_name: fd-kafka`, KRaft một node (vừa broker vừa controller), listener trong mạng Docker `kafka:9092`,
       listener cho máy `localhost:9094`, controller `9093`; `KAFKA_AUTO_CREATE_TOPICS_ENABLE=false`; replication của
       topic nội bộ = 1; `KAFKA_LOG_DIRS` trỏ vào volume `kafka-data`; healthcheck bằng
       `kafka-broker-api-versions.sh`; **không** có `ports`
-  - [ ] `PATH` của container thêm `/opt/kafka/bin`, để lệnh trong tài liệu là `docker exec fd-kafka kafka-topics.sh ...`:
+  - [x] `PATH` của container thêm `/opt/kafka/bin`, để lệnh trong tài liệu là `docker exec fd-kafka kafka-topics.sh ...`:
         Git Bash đổi tham số `/opt/kafka/bin/...` thành đường dẫn Windows nên lệnh đầy đủ đường dẫn chạy lỗi
-  - [ ] Advertised listener là đúng địa chỉ client dùng: `INTERNAL://kafka:9092` cho container,
+  - [x] Advertised listener là đúng địa chỉ client dùng: `INTERNAL://kafka:9092` cho container,
         `HOST://localhost:9094` cho service chạy trên máy (client hỏi broker rồi nối tới địa chỉ broker trả về; sai
         thì nối được lần đầu rồi treo)
-- [ ] `docker-compose.dev.yml`: publish `127.0.0.1:9094:9094` cho service chạy trên máy; sửa comment đầu file (giờ là
+- [x] `docker-compose.dev.yml`: publish `127.0.0.1:9094:9094` cho service chạy trên máy; sửa comment đầu file (giờ là
       postgres, db-init, kafka); Kafka UI `kafbat/kafka-ui` (tuỳ chọn, `profiles: [tools]` nên chỉ chạy khi gọi tên,
       `127.0.0.1:8090`)
-- [ ] Tạo database bằng `db-init` [D20]:
-  - [ ] `docker/postgres/create-databases.sql` (chuyển từ `docker/postgres/init/01-create-databases.sql`): mỗi database
+- [x] Tạo database bằng `db-init` [D20]:
+  - [x] `docker/postgres/create-databases.sql` (chuyển từ `docker/postgres/init/01-create-databases.sql`): mỗi database
         một câu `SELECT 'CREATE DATABASE "FD_x_db"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname =
         'FD_x_db')\gexec`, gồm `FD_auth_db`, `FD_order_db`, `FD_restaurant_db`, `FD_notification_db`
-  - [ ] Service `db-init` trong `docker-compose.yml`: `image: postgres:18`, `container_name: fd-db-init`,
+  - [x] Service `db-init` trong `docker-compose.yml`: `image: postgres:18`, `container_name: fd-db-init`,
         `restart: "no"`, `PGHOST`, `PGUSER`, `PGPASSWORD` (từ `POSTGRES_PASSWORD`), `PGDATABASE=postgres`, chạy
         `psql -v ON_ERROR_STOP=1 -f /sql/create-databases.sql`, mount file chỉ đọc, `depends_on: postgres` (healthy)
-  - [ ] `postgres`: bỏ mount `docker-entrypoint-initdb.d`, sửa comment; healthcheck `pg_isready -h 127.0.0.1` (qua
+  - [x] `postgres`: bỏ mount `docker-entrypoint-initdb.d`, sửa comment; healthcheck `pg_isready -h 127.0.0.1` (qua
         TCP: lần chạy đầu image dựng database bằng một server tạm chỉ nghe socket, chưa nhận client, không được báo
         healthy sớm để `db-init` nối vào)
-  - [ ] `auth`, `restaurant`, `order`: thêm `depends_on: db-init: { condition: service_completed_successfully }`
+  - [x] `auth`, `restaurant`, `order`: thêm `depends_on: db-init: { condition: service_completed_successfully }`
         (giữ postgres healthy)
-- [ ] `HowToStart.md`: bảng mục 0 (Kafka, db-init, cổng `9094`), lệnh của cách 2 thành `up -d postgres db-init kafka`
+- [x] `HowToStart.md`: bảng mục 0 (Kafka, db-init, cổng `9094`), lệnh của cách 2 thành `up -d postgres db-init kafka`
       (mục 3.1, 4.6, bảng mục 5), mục 2.2 (`docker compose ps -a` thấy `fd-db-init` `Exited (0)`), mục 2.5 (sơ đồ có
       Kafka, database do `db-init` tạo), mục 4.4 (chạy không có file dev thì kafka cũng đóng cổng `9094`), mục 5 (lệnh
       xem topic và consumer group, tên service), mục 6 (lỗi: service trên máy không nối được `localhost:9094`; `db-init`
       không `Exited (0)` thì xem `docker compose logs db-init`)
-- [ ] README gốc: sơ đồ hai cách chạy, mục Docker, mục "Code trên máy", câu "ba database" ở mục lệnh Docker
-- [ ] Chỗ khác còn nhắc `docker/postgres/init`: `backend/README.md` (mục chạy service), `backend/ARCHITECTURE.md` mục 5,
+- [x] README gốc: sơ đồ hai cách chạy, mục Docker, mục "Code trên máy", câu "ba database" ở mục lệnh Docker
+- [x] Chỗ khác còn nhắc `docker/postgres/init`: `backend/README.md` (mục chạy service), `backend/ARCHITECTURE.md` mục 5,
       comment datasource trong `application.properties` của order và restaurant; `CLAUDE.md` gốc ghi tên
       `create-databases.sql`
-- [ ] Không có bí mật mới (Kafka local không có mật khẩu), `.env.example` giữ nguyên
+- [x] Không có bí mật mới (Kafka local không có mật khẩu), `.env.example` giữ nguyên
 
 **Kiểm tra cách 2** (chỉ hạ tầng trong Docker):
-- [ ] `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka`: `docker compose ps
+- [x] `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres db-init kafka`: `docker compose ps
       -a` báo `fd-postgres`, `fd-kafka` (healthy), `fd-db-init` `Exited (0)`; `docker port fd-postgres` và
       `docker port fd-kafka` có `127.0.0.1:5432`, `127.0.0.1:9094`
-- [ ] Trên máy đang có volume postgres cũ: `docker exec fd-postgres psql -U postgres -c '\l'` có `FD_notification_db`,
+- [x] Trên máy đang có volume postgres cũ: `docker exec fd-postgres psql -U postgres -c '\l'` có `FD_notification_db`,
       ba database cũ còn nguyên dữ liệu
-- [ ] Chạy lại lệnh trên lần nữa: `db-init` vẫn `Exited (0)` (không lỗi "already exists"), log không có dòng
+- [x] Chạy lại lệnh trên lần nữa: `db-init` vẫn `Exited (0)` (không lỗi "already exists"), log không có dòng
       `CREATE DATABASE` mới
-- [ ] Script vẫn chạy khi file có đuôi dòng CRLF (Git trên Windows checkout ra như vậy)
-- [ ] `docker exec fd-postgres psql -U postgres -c 'DROP DATABASE "FD_notification_db"'`, chạy lại lệnh: database
+- [x] Script vẫn chạy khi file có đuôi dòng CRLF (Git trên Windows checkout ra như vậy)
+- [x] `docker exec fd-postgres psql -U postgres -c 'DROP DATABASE "FD_notification_db"'`, chạy lại lệnh: database
       được tạo lại
-- [ ] `docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list` chạy được (chưa
+- [x] `docker exec fd-kafka kafka-topics.sh --bootstrap-server localhost:9092 --list` chạy được (chưa
       có topic nào của mình)
-- [ ] Lệnh Kafka trong `HowToStart.md` mục 5 chạy được ở cả Git Bash và PowerShell
-- [ ] Từ máy, cổng `9094` mở (PowerShell `Test-NetConnection localhost -Port 9094` báo `TcpTestSucceeded : True`).
+- [x] Lệnh Kafka trong `HowToStart.md` mục 5 chạy được ở cả Git Bash và PowerShell
+- [x] Từ máy, cổng `9094` mở (PowerShell `Test-NetConnection localhost -Port 9094` báo `TcpTestSucceeded : True`).
       Advertised listener được kiểm thật ở bước 6, khi restaurant chạy trên máy gửi được message
-- [ ] Kafka UI (tuỳ chọn): lệnh trong `HowToStart.md` mục 3.1, `http://localhost:8090` thấy cluster `local` ONLINE
-- [ ] Bốn service cũ chạy trên máy như trước, `npm run dev` đăng nhập được
+- [x] Kafka UI (tuỳ chọn): lệnh trong `HowToStart.md` mục 3.1, `http://localhost:8090` thấy cluster `local` ONLINE
+- [x] Bốn service cũ chạy trên máy như trước, `npm run dev` đăng nhập được
 
 **Kiểm tra cách 1** (toàn bộ Docker):
-- [ ] `docker compose up -d --build`: mọi container (healthy), `fd-db-init` `Exited (0)`; auth, restaurant, order chỉ
+- [x] `docker compose up -d --build`: mọi container (healthy), `fd-db-init` `Exited (0)`; auth, restaurant, order chỉ
       khởi động sau `db-init`
-- [ ] `docker port fd-kafka` và `docker port fd-postgres` rỗng; chỉ `fd-frontend` có cổng
-- [ ] `docker compose down -v` rồi `docker compose up -d --build` (volume trống): bốn database được tạo, các service
+- [x] `docker port fd-kafka` và `docker port fd-postgres` rỗng; chỉ `fd-frontend` có cổng
+- [x] `docker compose down -v` rồi `docker compose up -d --build` (volume trống): bốn database được tạo, các service
       (healthy), `http://localhost:8000` đăng nhập được
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `build: add Kafka (KRaft) and a db-init container that creates missing databases`
 
@@ -212,11 +212,11 @@ Commit gợi ý: `build: add Kafka (KRaft) and a db-init container that creates 
 
 ## Bước 3. `EntityType.NOTIFICATION` trong `libs`
 
-- [ ] `common-id-lib`: `NOTIFICATION(8, "Notification", "Thông báo")` [D17]; cập nhật test có kiểm tra danh sách mã
-- [ ] `libs/ARCHITECTURE.md` nếu có liệt kê các loại
+- [x] `common-id-lib`: `NOTIFICATION(8, "Notification", "Thông báo")` [D17]; cập nhật test có kiểm tra danh sách mã
+- [x] `libs/ARCHITECTURE.md` nếu có liệt kê các loại
 
 **Kiểm tra:** `./mvnw clean install` ở gốc pass (libs rồi backend).
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `feat(libs): add NOTIFICATION entity type`
 
@@ -224,24 +224,24 @@ Commit gợi ý: `feat(libs): add NOTIFICATION entity type`
 
 ## Bước 4. Module hợp đồng sự kiện `backend/fd-event-api`
 
-- [ ] Module jar mới, thêm vào `<modules>` và `dependencyManagement` của `backend/pom.xml`; Jackson là `optional` (service
+- [x] Module jar mới, thêm vào `<modules>` và `dependencyManagement` của `backend/pom.xml`; Jackson là `optional` (service
       đã có qua Spring Boot), giống cách `fd-grpc-api` khai báo
-- [ ] Package `com.fooddelivery.event`:
-  - [ ] `Topics`: `RESTAURANT_EVENTS = "restaurant.events.v1"`
-  - [ ] `EventHeaders`: `event-type`, `x-request-id`
-  - [ ] `EventEnvelope<T>` (record) [D5]
-  - [ ] `restaurant.RestaurantSubmittedForReview` (record, kèm hằng số tên và version của sự kiện; factory `created`,
+- [x] Package `com.fooddelivery.event`:
+  - [x] `Topics`: `RESTAURANT_EVENTS = "restaurant.events.v1"`
+  - [x] `EventHeaders`: `event-type`, `x-request-id`
+  - [x] `EventEnvelope<T>` (record) [D5]
+  - [x] `restaurant.RestaurantSubmittedForReview` (record, kèm hằng số tên và version của sự kiện; factory `created`,
         `resubmitted` cho bước 5)
-  - [ ] `EventJson`: envelope <-> chuỗi JSON, bỏ qua field lạ; `read(json, expectedEventType, dataType)`: JSON hỏng,
+  - [x] `EventJson`: envelope <-> chuỗi JSON, bỏ qua field lạ; `read(json, expectedEventType, dataType)`: JSON hỏng,
         thiếu field bắt buộc hoặc sai `eventType` -> `InvalidEventException`
-  - [ ] `Topics.deadLetter(topic, consumer)` -> `<topic>.<consumer>.DLT` (bước 8 dùng)
-  - [ ] `InvalidEventException`: Javadoc nói rõ consumer coi nó là lỗi không thử lại [D8]
-- [ ] Test `EventJsonTest`: ghi rồi đọc lại ra cùng giá trị; field mới không làm lỗi; `occurredAt` dạng ISO UTC; JSON
+  - [x] `Topics.deadLetter(topic, consumer)` -> `<topic>.<consumer>.DLT` (bước 8 dùng)
+  - [x] `InvalidEventException`: Javadoc nói rõ consumer coi nó là lỗi không thử lại [D8]
+- [x] Test `EventJsonTest`: ghi rồi đọc lại ra cùng giá trị; field mới không làm lỗi; `occurredAt` dạng ISO UTC; JSON
       hỏng / thiếu `eventId` -> `InvalidEventException`
-- [ ] `backend/ARCHITECTURE.md`: module (mục 2), class (mục 3)
+- [x] `backend/ARCHITECTURE.md`: module (mục 2), class (mục 3)
 
 **Kiểm tra:** `./mvnw clean install` ở gốc pass, `ArchitectureDocTest` pass.
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `feat(event-api): add shared module for Kafka event contracts`
 
@@ -249,28 +249,28 @@ Commit gợi ý: `feat(event-api): add shared module for Kafka event contracts`
 
 ## Bước 5. Restaurant ghi sự kiện vào outbox
 
-- [ ] `pom.xml` của restaurant: `fd-event-api` (Kafka thêm ở bước 6)
-- [ ] Migration `V3__create_outbox_events.sql`: `id` identity (thứ tự gửi), `event_id` UUID unique, `aggregate_id`,
+- [x] `pom.xml` của restaurant: `fd-event-api` (Kafka thêm ở bước 6)
+- [x] Migration `V3__create_outbox_events.sql`: `id` identity (thứ tự gửi), `event_id` UUID unique, `aggregate_id`,
       `event_type`, `topic`, `message_key`, `payload` JSONB, `headers` JSONB, `created_at`, `published_at` (null =
       chưa gửi), `attempts`, `last_error`; index một phần `WHERE published_at IS NULL`
-- [ ] Entity `OutboxEvent`, `OutboxEventRepository`
-- [ ] `RestaurantEventWriter`: dựng `RestaurantSubmittedForReview` từ quán, ghi một dòng outbox; `x-request-id` lấy từ
+- [x] Entity `OutboxEvent`, `OutboxEventRepository`
+- [x] `RestaurantEventWriter`: dựng `RestaurantSubmittedForReview` từ quán, ghi một dòng outbox; `x-request-id` lấy từ
       `ThreadContext`
-- [ ] `RestaurantService.create`: ghi sự kiện `fromStatus = null` trong cùng transaction
-- [ ] `RestaurantService.resubmit`: đọc `reviewNote` **trước khi** xoá, ghi sự kiện `fromStatus = REJECTED`,
+- [x] `RestaurantService.create`: ghi sự kiện `fromStatus = null` trong cùng transaction
+- [x] `RestaurantService.resubmit`: đọc `reviewNote` **trước khi** xoá, ghi sự kiện `fromStatus = REJECTED`,
       `previousReviewNote` = lý do cũ
-- [ ] Test: `RestaurantServiceTest` (tạo quán và gửi lại đều ghi đúng sự kiện; 409 / 404 thì không ghi gì),
+- [x] Test: `RestaurantServiceTest` (tạo quán và gửi lại đều ghi đúng sự kiện; 409 / 404 thì không ghi gì),
       `RestaurantEventWriterTest` (nội dung envelope, header, key)
-- [ ] `backend/ARCHITECTURE.md` (class, bảng của `FD_restaurant_db`)
+- [x] `backend/ARCHITECTURE.md` (class, bảng của `FD_restaurant_db`)
 
 **Kiểm tra** (restaurant chạy từ IDE, postgres trong Docker):
-- [ ] `./mvnw test -pl backend/fd-restaurant-service` pass
-- [ ] Service khởi động: Flyway chạy V3, `validate` pass
-- [ ] Tạo quán bằng cURL: có một dòng `outbox_events`, `published_at` null, `payload` đúng thông tin quán, `fromStatus`
+- [x] `./mvnw test -pl backend/fd-restaurant-service` pass
+- [x] Service khởi động: Flyway chạy V3, `validate` pass
+- [x] Tạo quán bằng cURL: có một dòng `outbox_events`, `published_at` null, `payload` đúng thông tin quán, `fromStatus`
       null
-- [ ] Gửi lại sau khi bị từ chối: dòng mới có `fromStatus = REJECTED` và đúng lý do cũ
-- [ ] Tạo quán lần hai (409): không có dòng outbox mới
-- [ ] Đạt
+- [x] Gửi lại sau khi bị từ chối: dòng mới có `fromStatus = REJECTED` và đúng lý do cũ
+- [x] Tạo quán lần hai (409): không có dòng outbox mới
+- [x] Đạt
 
 Commit gợi ý: `feat(restaurant): write restaurant submission events to a transactional outbox`
 
@@ -278,35 +278,35 @@ Commit gợi ý: `feat(restaurant): write restaurant submission events to a tran
 
 ## Bước 6. Restaurant gửi outbox lên Kafka
 
-- [ ] `pom.xml`: `spring-boot-starter-kafka` (Boot 4: `spring-kafka` + auto-config), loại Logback
-- [ ] Cấu hình lớp 1: `spring.kafka.bootstrap-servers=localhost:9094`, key/value `StringSerializer`, `acks=all`,
+- [x] `pom.xml`: `spring-boot-starter-kafka` (Boot 4: `spring-kafka` + auto-config), loại Logback
+- [x] Cấu hình lớp 1: `spring.kafka.bootstrap-servers=localhost:9094`, key/value `StringSerializer`, `acks=all`,
       `enable.idempotence=true`, giới hạn thời gian khi Kafka tắt (`max.block.ms`, `delivery.timeout.ms`, admin
       `operation-timeout`, `close-timeout`); lớp 2 (`docker/config/restaurant.properties`): `kafka:9092`
-- [ ] `OutboxProperties` (`restaurant.outbox.*`: chu kỳ quét, kích thước lô, thời gian chờ ack, thời gian giữ dòng
+- [x] `OutboxProperties` (`restaurant.outbox.*`: chu kỳ quét, kích thước lô, thời gian chờ ack, thời gian giữ dòng
       đã gửi, lịch dọn); kiểm tra giá trị lúc startup
-- [ ] `KafkaTopicConfig`: `NewTopic` cho `restaurant.events.v1` [D4]
-- [ ] `SchedulingConfig` (`@EnableScheduling`)
-- [ ] `OutboxRelay` [D3]: advisory lock, lấy lô, gửi `ProducerRecord` (key, header), chờ ack có timeout, đánh dấu; lỗi
+- [x] `KafkaTopicConfig`: `NewTopic` cho `restaurant.events.v1` [D4]
+- [x] `SchedulingConfig` (`@EnableScheduling`)
+- [x] `OutboxRelay` [D3]: advisory lock, lấy lô, gửi `ProducerRecord` (key, header), chờ ack có timeout, đánh dấu; lỗi
       thì ghi `attempts`, `last_error` (kèm nguyên nhân gốc) và dừng lô; xin `KafkaAdmin` tạo topic trước lần gửi đầu
       nếu Kafka tắt lúc khởi động; job dọn dòng đã gửi
-- [ ] `docker-compose.yml`: restaurant **không** phụ thuộc Kafka để khởi động
-- [ ] Test: `OutboxRelayTest` (mock `KafkaTemplate`: gửi được thì đánh dấu; lỗi thì giữ nguyên và không gửi dòng sau;
+- [x] `docker-compose.yml`: restaurant **không** phụ thuộc Kafka để khởi động
+- [x] Test: `OutboxRelayTest` (mock `KafkaTemplate`: gửi được thì đánh dấu; lỗi thì giữ nguyên và không gửi dòng sau;
       không lấy được lock thì không làm gì; dọn đúng dòng quá hạn), `OutboxPropertiesTest`, `OutboxEventTest`
-- [ ] `backend/ARCHITECTURE.md`, README (property mới nếu cần nói)
+- [x] `backend/ARCHITECTURE.md`, README (property mới nếu cần nói)
 
 **Kiểm tra** (postgres + Kafka trong Docker, restaurant từ IDE):
-- [ ] `./mvnw test -pl backend/fd-restaurant-service` pass
-- [ ] Khởi động restaurant: topic được tạo, `kafka-topics.sh --describe --topic restaurant.events.v1` có 3 partition
-- [ ] Tạo quán: trong khoảng 1 giây `published_at` có giá trị
-- [ ] `kafka-console-consumer.sh --topic restaurant.events.v1 --from-beginning --property print.key=true
+- [x] `./mvnw test -pl backend/fd-restaurant-service` pass
+- [x] Khởi động restaurant: topic được tạo, `kafka-topics.sh --describe --topic restaurant.events.v1` có 3 partition
+- [x] Tạo quán: trong khoảng 1 giây `published_at` có giá trị
+- [x] `kafka-console-consumer.sh --topic restaurant.events.v1 --from-beginning --property print.key=true
       --property print.headers=true` thấy message: key = ID quán, header `event-type`, `x-request-id`, value JSON
       đúng [D5]
-- [ ] Tắt Kafka, tạo quán: vẫn 201; dòng outbox chưa gửi, `attempts` tăng. Bật Kafka: dòng được gửi, thứ tự giữ
+- [x] Tắt Kafka, tạo quán: vẫn 201; dòng outbox chưa gửi, `attempts` tăng. Bật Kafka: dòng được gửi, thứ tự giữ
       nguyên
-- [ ] Restaurant khởi động được khi Kafka đang tắt
-- [ ] Cách 1: dừng restaurant trên máy, `docker compose up -d --build`, tạo quán qua `http://localhost:8000`: message
+- [x] Restaurant khởi động được khi Kafka đang tắt
+- [x] Cách 1: dừng restaurant trên máy, `docker compose up -d --build`, tạo quán qua `http://localhost:8000`: message
       mới có trong topic (restaurant trong container gửi qua `kafka:9092`)
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `feat(restaurant): publish outbox events to Kafka`
 
@@ -314,39 +314,39 @@ Commit gợi ý: `feat(restaurant): publish outbox events to Kafka`
 
 ## Bước 7. Khung `fd-notification-service`
 
-- [ ] Module mới, thêm vào `backend/pom.xml`; dependency: `common-lib`, `fd-event-api`, `spring-boot-starter-kafka`,
+- [x] Module mới, thêm vào `backend/pom.xml`; dependency: `common-lib`, `fd-event-api`, `spring-boot-starter-kafka`,
       `spring-boot-starter-websocket` (hai starter loại Logback), `spring-boot-maven-plugin`
-- [ ] `application.properties` (lớp 1, theo mẫu restaurant): port 8086, `server.address=127.0.0.1`, tên
+- [x] `application.properties` (lớp 1, theo mẫu restaurant): port 8086, `server.address=127.0.0.1`, tên
       `service-notification`, `spring.config.import`, datasource `FD_notification_db`, Flyway, `validate`,
       `open-in-view=false`, API flow, `spring.kafka.bootstrap-servers=localhost:9094`
-- [ ] `NotificationApplication`, `NotificationController` với `GET /notification/health`, `api-routes.xml`
-- [ ] Migration `V1__create_notifications.sql`:
-  - [ ] `notifications`: `id` (IdUtils), `type`, `recipient_role`, `recipient_user_id`, `data` JSONB, `source_event_id`,
+- [x] `NotificationApplication`, `NotificationController` với `GET /notification/health`, `api-routes.xml`
+- [x] Migration `V1__create_notifications.sql`:
+  - [x] `notifications`: `id` (IdUtils), `type`, `recipient_role`, `recipient_user_id`, `data` JSONB, `source_event_id`,
         `created_at`; `CHECK` đúng một trong hai người nhận, `CHECK` `type`; index theo người nhận + `id` giảm dần
-  - [ ] `notification_reads`: khoá `(notification_id, user_id)`, `read_at`, khoá ngoại `ON DELETE CASCADE`
-  - [ ] `processed_events`: `event_id` khoá chính, `processed_at`
-- [ ] Entity `Notification`, `NotificationRead`, `ProcessedEvent`, enum `NotificationType`; repository
-- [ ] `ClockConfig`, `SchedulingConfig`
-- [ ] Docker: `backend/Dockerfile` (thêm module vào `-pl` và comment danh sách `SERVICE`), service `notification` trong
+  - [x] `notification_reads`: khoá `(notification_id, user_id)`, `read_at`, khoá ngoại `ON DELETE CASCADE`
+  - [x] `processed_events`: `event_id` khoá chính, `processed_at`
+- [x] Entity `Notification`, `NotificationRead`, `ProcessedEvent`, enum `NotificationType`; repository
+- [x] `ClockConfig`, `SchedulingConfig`
+- [x] Docker: `backend/Dockerfile` (thêm module vào `-pl` và comment danh sách `SERVICE`), service `notification` trong
       compose (`environment: *database-env`; `depends_on` postgres healthy, `db-init` completed, kafka healthy;
       healthcheck `curl /notification/health`),
       `docker/config/notification.properties` (`server.address=0.0.0.0`, datasource `postgres:5432`, `kafka:9092`)
-- [ ] Chạy trên máy: `backend/.run/NotificationApplication.run.xml` (theo mẫu `RestaurantApplication.run.xml`)
-- [ ] `postman/fd-notification-service/GET_notification_health.txt`, `postman/README.md`
-- [ ] `backend/README.md` bảng "Service Ports" (`8086`, health check); `backend/ARCHITECTURE.md` (module, port,
+- [x] Chạy trên máy: `backend/.run/NotificationApplication.run.xml` (theo mẫu `RestaurantApplication.run.xml`)
+- [x] `postman/fd-notification-service/GET_notification_health.txt`, `postman/README.md`
+- [x] `backend/README.md` bảng "Service Ports" (`8086`, health check); `backend/ARCHITECTURE.md` (module, port,
       database)
-- [ ] `HowToStart.md`: mục 0 (5 service, cổng `8080`–`8083`, `8086`), 2.2 (`fd-notification`), 2.5 (sơ đồ), 3.3 (lệnh
+- [x] `HowToStart.md`: mục 0 (5 service, cổng `8080`–`8083`, `8086`), 2.2 (`fd-notification`), 2.5 (sơ đồ), 3.3 (lệnh
       `./mvnw spring-boot:run -pl backend/fd-notification-service`, run configuration `NotificationApplication`, `curl`
       health), 4.4 ("5 image backend"), 4.6 và bảng mục 5 (tên service `notification`); README gốc (sơ đồ, danh sách
       lệnh chạy)
 
 **Kiểm tra:**
-- [ ] `./mvnw clean install` ở gốc pass
-- [ ] Cách 2: chạy `NotificationApplication` trong IntelliJ và bằng `./mvnw spring-boot:run -pl
+- [x] `./mvnw clean install` ở gốc pass
+- [x] Cách 2: chạy `NotificationApplication` trong IntelliJ và bằng `./mvnw spring-boot:run -pl
       backend/fd-notification-service`: Flyway chạy V1, `validate` pass; `curl http://localhost:8086/notification/health`
       -> 200
-- [ ] Cách 1: `docker compose up -d --build`: `fd-notification` (healthy), không có cổng trên máy
-- [ ] Đạt
+- [x] Cách 1: `docker compose up -d --build`: `fd-notification` (healthy), không có cổng trên máy
+- [x] Đạt
 
 Commit gợi ý: `feat(notification): add notification service skeleton with its database`
 
@@ -354,34 +354,34 @@ Commit gợi ý: `feat(notification): add notification service skeleton with its
 
 ## Bước 8. Nhận sự kiện từ Kafka
 
-- [ ] Cấu hình consumer: group `fd-notification-service`, `auto-offset-reset=earliest`, `StringDeserializer`,
+- [x] Cấu hình consumer: group `fd-notification-service`, `auto-offset-reset=earliest`, `StringDeserializer`,
       `ack-mode=record`; lớp 1 `localhost:9094`, lớp 2 `kafka:9092`
-- [ ] `KafkaConsumerConfig` [D8]: `DefaultErrorHandler` với backoff tăng dần cho lỗi tạm thời (1s, 2s, ... tối đa
+- [x] `KafkaConsumerConfig` [D8]: `DefaultErrorHandler` với backoff tăng dần cho lỗi tạm thời (1s, 2s, ... tối đa
       30s, thử mãi); `InvalidEventException` không thử lại, đẩy sang `restaurant.events.v1.notification.DLT` (khai báo
       `NewTopic` cho DLT, giữ 30 ngày)
-- [ ] `RestaurantEventListener`: `@KafkaListener` topic `restaurant.events.v1`; đặt `x-request-id` vào `ThreadContext`;
+- [x] `RestaurantEventListener`: `@KafkaListener` topic `restaurant.events.v1`; đặt `x-request-id` vào `ThreadContext`;
       bỏ qua `event-type` không quan tâm; parse bằng `EventJson`; thiếu header `event-type`, JSON hỏng, sai kiểu body
       hay `eventVersion` lạ -> `InvalidEventException`
-- [ ] `NotificationService.createFromSubmission` (một transaction): chèn `processed_events` (đã có thì dừng); ánh xạ
+- [x] `NotificationService.createFromSubmission` (một transaction): chèn `processed_events` (đã có thì dừng); ánh xạ
       `fromStatus` -> `RESTAURANT_SUBMITTED` / `RESTAURANT_RESUBMITTED` [D10]; lưu thông báo `recipient_role = ADMIN`
       với `data` = thông tin quán; phát sự kiện nội bộ `NotificationCreated` (cho bước 10)
-- [ ] Test: `RestaurantEventListenerTest` (bỏ qua loại khác, JSON hỏng -> `InvalidEventException`, request ID),
+- [x] Test: `RestaurantEventListenerTest` (bỏ qua loại khác, JSON hỏng -> `InvalidEventException`, request ID),
       `NotificationServiceTest` (ánh xạ hai loại, sự kiện trùng không tạo thêm, nội dung `data`),
       `KafkaConsumerConfigTest` (lỗi hợp đồng vào DLT ngay, lỗi khác thử lại, dãy backoff, tên topic DLT)
-- [ ] `backend/ARCHITECTURE.md` (class, luồng sự kiện)
+- [x] `backend/ARCHITECTURE.md` (class, luồng sự kiện)
 
 **Kiểm tra** (`docker compose up -d --build`):
-- [ ] `./mvnw test -pl backend/fd-notification-service` pass
-- [ ] Tạo quán: có một dòng `notifications` `RESTAURANT_SUBMITTED`, `recipient_role = ADMIN`; gửi lại sau khi bị từ
+- [x] `./mvnw test -pl backend/fd-notification-service` pass
+- [x] Tạo quán: có một dòng `notifications` `RESTAURANT_SUBMITTED`, `recipient_role = ADMIN`; gửi lại sau khi bị từ
       chối: `RESTAURANT_RESUBMITTED` kèm lý do cũ trong `data`
-- [ ] `kafka-consumer-groups.sh --describe --group fd-notification-service`: lag = 0
-- [ ] Dừng `fd-notification`, tạo quán, bật lại: thông báo được tạo, không bị trùng
-- [ ] Đưa offset về đầu (`--reset-offsets --to-earliest --execute`, lúc service đang dừng) rồi bật lại: không có thông
+- [x] `kafka-consumer-groups.sh --describe --group fd-notification-service`: lag = 0
+- [x] Dừng `fd-notification`, tạo quán, bật lại: thông báo được tạo, không bị trùng
+- [x] Đưa offset về đầu (`--reset-offsets --to-earliest --execute`, lúc service đang dừng) rồi bật lại: không có thông
       báo trùng
-- [ ] Gửi tay một message JSON hỏng bằng `kafka-console-producer.sh` (có hoặc không có header `event-type`): nằm
+- [x] Gửi tay một message JSON hỏng bằng `kafka-console-producer.sh` (có hoặc không có header `event-type`): nằm
       trong topic DLT, consumer vẫn xử lý các message sau
-- [ ] Cùng một request ID có trong log của gateway, restaurant và notification
-- [ ] Đạt
+- [x] Cùng một request ID có trong log của gateway, restaurant và notification
+- [x] Đạt
 
 Commit gợi ý: `feat(notification): consume restaurant submission events into admin notifications`
 
@@ -389,7 +389,7 @@ Commit gợi ý: `feat(notification): consume restaurant submission events into 
 
 ## Bước 9. REST API cho admin
 
-- [ ] `api-routes.xml` (`<roles>ADMIN</roles>`) [D11]:
+- [x] `api-routes.xml` (`<roles>ADMIN</roles>`) [D11]:
 
   | API | Việc |
   |---|---|
@@ -400,36 +400,36 @@ Commit gợi ý: `feat(notification): consume restaurant submission events into 
   | `POST /notification/notifications/{id}/unread` | Đánh dấu chưa đọc |
   | `POST /notification/notifications/read-all` | Đánh dấu đã đọc mọi thông báo người gọi thấy |
 
-- [ ] `NotificationValidator`: `size` 1–50, `before` số dương, `unreadOnly` đúng `true` / `false` (sai -> 400
+- [x] `NotificationValidator`: `size` 1–50, `before` số dương, `unreadOnly` đúng `true` / `false` (sai -> 400
       `INVALID_QUERY_PARAMETERS`, mỗi tham số sai một field lỗi); `{id}` số dương (sai -> 400 `INVALID_NOTIFICATION_ID`)
-- [ ] `NotificationService`: người gọi thấy thông báo có `recipient_role` = role của họ hoặc `recipient_user_id` = ID của
+- [x] `NotificationService`: người gọi thấy thông báo có `recipient_role` = role của họ hoặc `recipient_user_id` = ID của
       họ; `readAt` là của chính người gọi [D9]; trạng thái đọc thật sự đổi thì phát sự kiện nội bộ
       `ReadStateChanged(userId)` (cho bước 10); `read` / `unread` trả thông báo sau khi đổi, `read-all` trả số chưa đọc
-- [ ] DTO: `NotificationDto` (`id`, `type`, `data` là object JSON, `createdAt`, `readAt` giờ UTC), `NotificationPage`,
+- [x] DTO: `NotificationDto` (`id`, `type`, `data` là object JSON, `createdAt`, `readAt` giờ UTC), `NotificationPage`,
       `UnreadCountDto`
-- [ ] `NotificationCleanupService` + `NotificationProperties` (`notification.retention=90d`,
+- [x] `NotificationCleanupService` + `NotificationProperties` (`notification.retention=90d`,
       `notification.cleanup-cron`, `notification.cleanup-batch-size`) [D16]
-- [ ] Gateway: `services.notification.http-url` (lớp 1 `http://localhost:8086`, lớp 2 `http://notification:8086`),
+- [x] Gateway: `services.notification.http-url` (lớp 1 `http://localhost:8086`, lớp 2 `http://notification:8086`),
       route `/notification/**` với `JwtAuth`, `/notification/health` vào `gateway.auth.public-paths`; `backend/README.md`
       (câu gateway chuyển path nào sang service nào)
-- [ ] Một file cURL cho mỗi API, `postman/README.md`
-- [ ] Test: `NotificationValidatorTest`, `NotificationServiceTest` (quyền xem, 404 với thông báo không thuộc mình, đọc
+- [x] Một file cURL cho mỗi API, `postman/README.md`
+- [x] Test: `NotificationValidatorTest`, `NotificationServiceTest` (quyền xem, 404 với thông báo không thuộc mình, đọc
       hai lần, chưa đọc, đọc hết, `unreadOnly`, `nextCursor`), `NotificationCleanupServiceTest`,
       `NotificationPropertiesTest`, `NotificationDtoTest`, `NotificationControllerTest` (mỏng). Quyền xem nằm trong
       truy vấn JPQL nên kiểm bằng hai admin ở phần kiểm tra bên dưới
-- [ ] `backend/ARCHITECTURE.md`, mã lỗi mới vào mục 7
+- [x] `backend/ARCHITECTURE.md`, mã lỗi mới vào mục 7
 
 **Kiểm tra** (qua gateway `:8080` bằng cURL, hai tài khoản admin `admin01`, `admin02`, một tài khoản chủ quán):
-- [ ] `./mvnw clean install` ở gốc pass
-- [ ] Không cookie -> 401; cookie chủ quán -> 403 `ACCESS_DENIED`
-- [ ] `admin01` lấy danh sách thấy thông báo vừa tạo, `unread-count` đúng
-- [ ] `admin01` đánh dấu đã đọc: số chưa đọc của `admin01` giảm, của `admin02` giữ nguyên
-- [ ] Đánh dấu chưa đọc, đọc hết chạy đúng; `unreadOnly=true` chỉ trả chưa đọc
-- [ ] `size=2` rồi đi theo `nextCursor` tới hết: không thiếu, không lặp
-- [ ] `size=51` -> 400; ID không tồn tại -> 404 `NOTIFICATION_NOT_FOUND`
-- [ ] Đặt tạm `notification.retention` ngắn (vd. `1m`, kèm `notification.cleanup-cron=0 * * * * *`; trong Docker là
+- [x] `./mvnw clean install` ở gốc pass
+- [x] Không cookie -> 401; cookie chủ quán -> 403 `ACCESS_DENIED`
+- [x] `admin01` lấy danh sách thấy thông báo vừa tạo, `unread-count` đúng
+- [x] `admin01` đánh dấu đã đọc: số chưa đọc của `admin01` giảm, của `admin02` giữ nguyên
+- [x] Đánh dấu chưa đọc, đọc hết chạy đúng; `unreadOnly=true` chỉ trả chưa đọc
+- [x] `size=2` rồi đi theo `nextCursor` tới hết: không thiếu, không lặp
+- [x] `size=51` -> 400; ID không tồn tại -> 404 `NOTIFICATION_NOT_FOUND`
+- [x] Đặt tạm `notification.retention` ngắn (vd. `1m`, kèm `notification.cleanup-cron=0 * * * * *`; trong Docker là
       biến `NOTIFICATION_RETENTION`, `NOTIFICATION_CLEANUPCRON`): thông báo cũ và trạng thái đọc của nó bị xoá
-- [ ] Đạt
+- [x] Đạt
 
 Commit gợi ý: `feat(notification): add notification REST API for admins`
 
@@ -440,7 +440,8 @@ Commit gợi ý: `feat(notification): add notification REST API for admins`
 - [ ] `WebSocketProperties` (`notification.ws.*`): `allowed-origins` (lớp 1 `http://localhost:5173`; lớp 2
       `http://localhost:${FRONTEND_PORT:8000}`, giống `auth.allowed-origins`; compose truyền thêm `FRONTEND_PORT` cho
       notification), `allowed-roles=ADMIN`, `ping-interval=25s`, `max-lifetime=15m`,
-      `max-sessions-per-user=5`, giới hạn thời gian gửi và bộ đệm [D14]
+      `max-sessions-per-user=5`, giới hạn thời gian gửi và bộ đệm (`send-time-limit=10s`, `send-buffer-size=512KB`)
+      [D14]
 - [ ] `WebSocketConfig`: `/notification/ws`, Origin cho phép; thêm `/notification/ws` vào `api-flow.exclude-paths`
 - [ ] `UserHandshakeInterceptor`: đọc `X-User-Id`, `X-User-Role` vào session; thiếu -> 401, role không cho phép -> 403
 - [ ] `SessionRegistry`: session theo user và role; quá giới hạn thì đóng kết nối cũ nhất (`1008`)
@@ -448,11 +449,12 @@ Commit gợi ý: `feat(notification): add notification REST API for admins`
       gửi tin thì bỏ qua [D13]
 - [ ] `NotificationPusher` [D15]: `@TransactionalEventListener(AFTER_COMMIT)`; `NotificationCreated` -> các session
       đúng role / user; `ReadStateChanged` -> các session của user đó; gửi lỗi thì gỡ session, không ném lỗi ra ngoài
-- [ ] `SocketHeartbeat`: `@Scheduled` gửi ping; đóng với `4001` các kết nối quá `max-lifetime` (dùng `Clock`)
+- [ ] `SocketHeartbeat`: `@Scheduled` gửi ping; đóng với `4001` các kết nối quá `max-lifetime` (dùng `Clock`), ở lần
+      chạy đầu tiên sau mốc đó (trễ tối đa một chu kỳ ping)
 - [ ] `SocketMessage`: `{"type":"NOTIFICATION_CREATED","notification":{...}}`, `{"type":"READ_STATE_CHANGED"}`
 - [ ] Test: interceptor (thiếu header, sai role, đúng), `SessionRegistryTest` (giới hạn, tìm theo role / user, gỡ),
       `NotificationPusherTest` (đúng người nhận, một session lỗi không chặn session khác), `SocketHeartbeatTest`
-      (`Clock` cố định), `WebSocketPropertiesTest`
+      (`Clock` cố định), `WebSocketPropertiesTest`, `NotificationSocketHandlerTest` (đăng ký, đóng cái cũ nhất, gỡ)
 - [ ] `backend/ARCHITECTURE.md` (class, luồng WebSocket, hợp đồng tin và close code)
 
 **Kiểm tra** (gọi thẳng `:8086`, tự gắn header như gateway; công cụ `npx wscat`):
@@ -463,7 +465,8 @@ Commit gợi ý: `feat(notification): add notification REST API for admins`
 - [ ] Đánh dấu đọc bằng REST với cùng user: kết nối nhận `READ_STATE_CHANGED`
 - [ ] Thiếu header -> 401; `X-User-Role: CUSTOMER` -> 403; Origin lạ -> 403
 - [ ] Mở 6 kết nối cùng user: kết nối đầu tiên bị đóng `1008`
-- [ ] Đặt tạm `max-lifetime=1m`: kết nối bị đóng `4001` sau 1 phút
+- [ ] Đặt tạm `max-lifetime=1m` (biến `NOTIFICATION_WS_MAXLIFETIME=1m`): kết nối bị đóng `4001` ở lần ping đầu tiên
+      sau 1 phút
 - [ ] Đạt
 
 Commit gợi ý: `feat(notification): push new notifications to admins over WebSocket`
