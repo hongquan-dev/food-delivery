@@ -59,7 +59,8 @@ Làm theo thứ tự; mỗi bước tham chiếu mục có quy tắc.
 - **Key** = ID của đối tượng sự kiện nói về, dạng chuỗi, vd. `"17939522302001"`. Cùng key thì cùng partition, nên mọi
   sự kiện của một quán tới bên nhận đúng thứ tự gửi. Không để key `null`.
 - DLT (topic chứa message hỏng của một bên nhận): `<topic>.<service nhận>.DLT`, vd.
-  `restaurant.events.v1.notification.DLT`; **bên nhận** khai báo `NewTopic` cho DLT của mình, cùng số partition.
+  `restaurant.events.v1.notification.DLT`; **bên nhận** khai báo `NewTopic` cho DLT của mình, cùng số partition,
+  giữ 30 ngày (lâu hơn topic gốc, vì message ở đây chờ người xem). Partition trong DLT do producer chọn theo key.
 
 ---
 
@@ -198,7 +199,7 @@ Kafka ──► XxxEventListener (@KafkaListener)
 
   | Lỗi | Xử lý |
   |---|---|
-  | `InvalidEventException` (JSON hỏng, thiếu field bắt buộc, `eventVersion` không đọc được) | Không thử lại: đẩy ngay sang DLT, đọc message tiếp |
+  | `InvalidEventException` (thiếu header `event-type`, JSON hỏng, thiếu field bắt buộc, `eventType` trong JSON khác header, `eventVersion` listener không biết, giá trị ngoài hợp đồng) | Không thử lại: đẩy ngay sang DLT, đọc message tiếp |
   | Mọi lỗi khác (DB, mạng, bug) | Thử lại tại chỗ với backoff tăng dần (tối đa ~30s một lần), không bỏ message; partition đứng chờ, lag tăng cho tới khi sửa xong |
 
 - Message trong DLT giữ nguyên key, value và header gốc (kèm header lỗi của Spring). Xử lý lại bằng tay sau khi sửa.

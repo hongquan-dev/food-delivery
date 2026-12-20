@@ -356,16 +356,18 @@ Commit gợi ý: `feat(notification): add notification service skeleton with its
 
 - [ ] Cấu hình consumer: group `fd-notification-service`, `auto-offset-reset=earliest`, `StringDeserializer`,
       `ack-mode=record`; lớp 1 `localhost:9094`, lớp 2 `kafka:9092`
-- [ ] `KafkaConsumerConfig` [D8]: `DefaultErrorHandler` với backoff tăng dần cho lỗi tạm thời;
-      `InvalidEventException` không thử lại, đẩy sang `restaurant.events.v1.notification.DLT` (khai báo `NewTopic`
-      cho DLT)
+- [ ] `KafkaConsumerConfig` [D8]: `DefaultErrorHandler` với backoff tăng dần cho lỗi tạm thời (1s, 2s, ... tối đa
+      30s, thử mãi); `InvalidEventException` không thử lại, đẩy sang `restaurant.events.v1.notification.DLT` (khai báo
+      `NewTopic` cho DLT, giữ 30 ngày)
 - [ ] `RestaurantEventListener`: `@KafkaListener` topic `restaurant.events.v1`; đặt `x-request-id` vào `ThreadContext`;
-      bỏ qua `event-type` không quan tâm; parse bằng `EventJson`
+      bỏ qua `event-type` không quan tâm; parse bằng `EventJson`; thiếu header `event-type`, JSON hỏng, sai kiểu body
+      hay `eventVersion` lạ -> `InvalidEventException`
 - [ ] `NotificationService.createFromSubmission` (một transaction): chèn `processed_events` (đã có thì dừng); ánh xạ
       `fromStatus` -> `RESTAURANT_SUBMITTED` / `RESTAURANT_RESUBMITTED` [D10]; lưu thông báo `recipient_role = ADMIN`
       với `data` = thông tin quán; phát sự kiện nội bộ `NotificationCreated` (cho bước 10)
 - [ ] Test: `RestaurantEventListenerTest` (bỏ qua loại khác, JSON hỏng -> `InvalidEventException`, request ID),
-      `NotificationServiceTest` (ánh xạ hai loại, sự kiện trùng không tạo thêm, nội dung `data`)
+      `NotificationServiceTest` (ánh xạ hai loại, sự kiện trùng không tạo thêm, nội dung `data`),
+      `KafkaConsumerConfigTest` (lỗi hợp đồng vào DLT ngay, lỗi khác thử lại, dãy backoff, tên topic DLT)
 - [ ] `backend/ARCHITECTURE.md` (class, luồng sự kiện)
 
 **Kiểm tra** (`docker compose up -d --build`):
@@ -376,8 +378,8 @@ Commit gợi ý: `feat(notification): add notification service skeleton with its
 - [ ] Dừng `fd-notification`, tạo quán, bật lại: thông báo được tạo, không bị trùng
 - [ ] Đưa offset về đầu (`--reset-offsets --to-earliest --execute`, lúc service đang dừng) rồi bật lại: không có thông
       báo trùng
-- [ ] Gửi tay một message JSON hỏng bằng `kafka-console-producer.sh`: nằm trong topic DLT, consumer vẫn xử lý các
-      message sau
+- [ ] Gửi tay một message JSON hỏng bằng `kafka-console-producer.sh` (có hoặc không có header `event-type`): nằm
+      trong topic DLT, consumer vẫn xử lý các message sau
 - [ ] Cùng một request ID có trong log của gateway, restaurant và notification
 - [ ] Đạt
 

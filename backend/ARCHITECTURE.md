@@ -25,9 +25,8 @@ tạm ẩn, mở lại quán (giới hạn theo role, mỗi bước ghi lịch s
 health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
 dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` có hợp đồng của sự kiện đầu tiên
 (`RestaurantSubmittedForReview`); restaurant ghi nó vào bảng outbox khi chủ quán gửi duyệt và `OutboxRelay` gửi lên
-topic `restaurant.events.v1`; chưa service nào nhận; quy ước ở `docs/kafka-conventions.md`. Notification-service mới
-có khung: health check và database (thông báo, trạng thái đọc từng người, sự kiện đã xử lý), chưa nhận sự kiện, chưa
-có API thông báo.
+topic `restaurant.events.v1`; notification-service nhận nó và tạo một thông báo cho mọi admin (chống trùng, payload
+hỏng sang DLT); quy ước ở `docs/kafka-conventions.md`. Notification-service chưa có API thông báo, chưa có WebSocket.
 
 ---
 
@@ -49,9 +48,9 @@ food-delivery-libs (~/.m2)
    fd-grpc-api ── (chưa service nào dùng) ──► service có gRPC server / client sau này
 
    fd-event-api ────────────────────────────► fd-restaurant-service (phát: outbox -> Kafka)
-                                     └──────► fd-notification-service (nhận; chưa có listener)
+                                     └──────► fd-notification-service (nhận: listener -> thông báo, DLT)
    spring-boot-starter-kafka ───────────────► fd-restaurant-service (KafkaTemplate, KafkaAdmin của relay),
-                                              fd-notification-service
+                                              fd-notification-service (@KafkaListener, gửi DLT)
    spring-boot-starter-websocket ───────────► fd-notification-service (đẩy thông báo xuống trình duyệt; chưa dùng)
 ```
 
@@ -267,6 +266,11 @@ tạo quán ──SUBMITTED──> PENDING ──approve──> ACTIVE ──sus
 | `NotificationController` | `controller` | `GET /notification/health` | (không cần) |
 | `ClockConfig` | `config` | Bean `Clock` (UTC), để test dùng thời gian cố định | (bean) |
 | `SchedulingConfig` | `config` | Bật scheduler cho `@Scheduled` | (không cần) |
+| `KafkaConsumerConfig` | `config` | `DefaultErrorHandler` của mọi listener: `InvalidEventException` không thử lại, gửi nguyên record sang `<topic>.notification.DLT`; lỗi khác thử lại tại chỗ 1s, 2s... tối đa 30s một lần, không giới hạn; `NewTopic` của DLT (3 partition, giữ 30 ngày) | `KafkaConsumerConfigTest` |
+| `RestaurantEventListener` | `event` | `@KafkaListener` `restaurant.events.v1` (group `fd-notification-service`): `x-request-id` -> `ThreadContext`; bỏ qua `event-type` khác; thiếu `event-type`, JSON hỏng, `eventVersion` lạ -> `InvalidEventException`; gọi `NotificationService` | `RestaurantEventListenerTest` |
+| `NotificationCreated` | `event` | Sự kiện Spring trong transaction tạo thông báo, cho việc chạy sau commit (đẩy WebSocket) | (record) |
+| `NotificationService` | `service` | `createFromSubmission`: một transaction ghi `processed_events` (đã có -> không làm gì) và một thông báo `recipient_role = ADMIN`, `fromStatus` `null` -> `RESTAURANT_SUBMITTED`, `REJECTED` -> `RESTAURANT_RESUBMITTED`, giá trị khác -> `InvalidEventException`; phát `NotificationCreated` | `NotificationServiceTest` |
+| `RestaurantNotificationData` | `common.model` | `data` JSON của hai loại thông báo quán (ID quán, chủ quán, tên, địa chỉ, SĐT, lúc gửi, lý do từ chối trước) | (record) |
 | `Notification` | `common.model` | Entity bảng `notifications`: `type`, đúng một trong `recipientRole` / `recipientUserId`, `data` JSONB (frontend dựng câu chữ), `sourceEventId`; ID từ `IdUtils` (`EntityType.NOTIFICATION`), không sửa sau khi tạo | (entity) |
 | `NotificationType` | `common.model` | `RESTAURANT_SUBMITTED`, `RESTAURANT_RESUBMITTED` | (enum) |
 | `NotificationRead` | `common.model` | Entity bảng `notification_reads`: một người đã đọc một thông báo (có dòng = đã đọc) | (entity) |
@@ -274,7 +278,7 @@ tạo quán ──SUBMITTED──> PENDING ──approve──> ACTIVE ──sus
 | `ProcessedEvent` | `common.model` | Entity bảng `processed_events`: `eventId` của sự kiện Kafka đã xử lý, để chống trùng | (entity) |
 | `NotificationRepository` | `repository` | JPA `notifications` | (Spring Data) |
 | `NotificationReadRepository` | `repository` | JPA `notification_reads` | (Spring Data) |
-| `ProcessedEventRepository` | `repository` | JPA `processed_events` | (Spring Data) |
+| `ProcessedEventRepository` | `repository` | JPA `processed_events`; `insertIfAbsent` (`ON CONFLICT DO NOTHING`) trả 0 khi sự kiện đã xử lý | (Spring Data) |
 
 Resource: `api-routes.xml` (1 API), `db/migration/V1__create_notifications.sql`, `application.properties`.
 
@@ -353,8 +357,9 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 
 ### Sự kiện giữa service
 
-Sự kiện đầu tiên: `RestaurantSubmittedForReview` trên `restaurant.events.v1`, restaurant phát qua outbox, chưa service
-nào nhận. Luồng chung (quy ước chi tiết: [`docs/kafka-conventions.md`](docs/kafka-conventions.md)):
+Sự kiện đầu tiên: `RestaurantSubmittedForReview` trên `restaurant.events.v1`, restaurant phát qua outbox,
+notification nhận (`RestaurantEventListener` -> `NotificationService`) thành một thông báo cho mọi admin. Luồng chung
+(quy ước chi tiết: [`docs/kafka-conventions.md`](docs/kafka-conventions.md)):
 
 ```
 service phát:  request -> service nghiệp vụ (@Transactional): dữ liệu + XxxEventWriter -> bảng outbox_events
