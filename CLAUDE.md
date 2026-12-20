@@ -13,6 +13,9 @@ Trước khi sửa code ở phần nào, đọc và theo `CLAUDE.md` của phầ
 
 File này chỉ ghi những gì liên quan tới nhiều phần cùng lúc; không chép lại quy tắc của từng phần vào đây.
 
+Thư mục [docs/](docs) ở gốc chứa kế hoạch và checklist của những việc chạm nhiều phần cùng lúc (vd.
+`docs/admin-notification-checklist.md`). Tài liệu chỉ của một phần nằm trong `docs/` của phần đó (vd. `backend/docs/`).
+
 ## Build
 
 - `pom.xml` ở gốc chỉ gom hai module `libs` và `backend` (aggregator, không phải parent). Không thêm dependency hay
@@ -33,9 +36,17 @@ File này chỉ ghi những gì liên quan tới nhiều phần cùng lúc; khô
 - Đường dẫn giữa các phần viết tương đối theo cấu trúc này (`../libs`, `../backend`, `../frontend`).
 - **Docker** (`docker-compose.yml`, `docker-compose.dev.yml`, `docker/`, `backend/Dockerfile`, `frontend/Dockerfile`,
   `frontend/nginx.conf`; cách chạy: mục "Docker" trong README): chỉ nginx được publish (trên `127.0.0.1`), không thêm
-  `ports` cho service khác vào `docker-compose.yml`. Proxy `/api` của `frontend/nginx.conf` phải làm đúng như proxy
-  của `frontend/vite.config.ts` (bỏ tiền tố, đổi path cookie): sửa một bên thì sửa bên kia. Cấu hình backend theo ba
-  lớp (mục "File cấu hình" của `backend/CLAUDE.md`); bí mật chỉ nằm trong `.env`, mẫu ở `.env.example`.
+  `ports` cho service khác vào `docker-compose.yml`, kể cả postgres và Kafka; cổng cho service chạy trên máy (postgres
+  `5432`, Kafka `9094`) chỉ mở trong `docker-compose.dev.yml`, trên `127.0.0.1`. Proxy `/api` của `frontend/nginx.conf`
+  phải làm đúng như proxy của `frontend/vite.config.ts` (bỏ tiền tố, đổi path cookie): sửa một bên thì sửa
+  bên kia. Cấu hình backend theo ba lớp (mục "File cấu hình" của `backend/CLAUDE.md`); bí mật chỉ nằm trong `.env`,
+  mẫu ở `.env.example`.
+- **Database của service mới:** thêm tên vào script tạo database của Docker, không tạo tay (Flyway chỉ tạo bảng bên
+  trong một database đã có).
+- **Hai cách chạy** (`HowToStart.md`): toàn bộ trong Docker, hoặc chỉ hạ tầng (postgres, Kafka) trong Docker còn
+  backend và frontend chạy trên máy. Mọi thay đổi Docker, cấu hình hay service mới phải chạy được cả hai cách:
+  property có địa chỉ ghi giá trị chạy trên máy ở lớp 1 và giá trị Docker ở lớp 2; cập nhật `HowToStart.md` và
+  `README.md` trong cùng việc.
 
 ## Kiểm tra trước khi báo xong
 

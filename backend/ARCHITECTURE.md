@@ -23,7 +23,7 @@ Trạng thái hiện tại: gateway và auth-service đã có chức năng (đă
 Restaurant-service: chủ quán tạo quán (tự gửi duyệt) và gửi duyệt lại sau khi bị từ chối; admin duyệt, từ chối,
 tạm ẩn, mở lại quán (giới hạn theo role, mỗi bước ghi lịch sử). Order, delivery, chat mới chỉ có
 health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
-dùng chung, sẵn cho API gRPC đầu tiên.
+dùng chung, sẵn cho API gRPC đầu tiên. Chưa có sự kiện Kafka nào; quy ước đã có ở `docs/kafka-conventions.md`.
 
 ---
 
@@ -57,10 +57,19 @@ food-delivery-libs (~/.m2)
 
 Quy tắc phụ thuộc (không được phá):
 
-- Service **không** phụ thuộc service khác; gọi nhau **chỉ qua gRPC**, hợp đồng gRPC chỉ nằm trong `fd-grpc-api`.
+- Service **không** phụ thuộc service khác (không khai báo module của nhau trong pom, không đọc database của nhau).
+  Chúng nói chuyện qua đúng hai đường:
+  - **gRPC** khi cần câu trả lời ngay; hợp đồng chỉ nằm trong `fd-grpc-api`, quy ước
+    [`docs/grpc-conventions.md`](docs/grpc-conventions.md).
+  - **Sự kiện Kafka** khi báo "việc đã xảy ra", bên phát không chờ ai; hợp đồng (topic, envelope JSON, record sự kiện)
+    chỉ nằm trong module dùng chung `fd-event-api` (tạo cùng sự kiện đầu tiên), quy ước
+    [`docs/kafka-conventions.md`](docs/kafka-conventions.md).
+    Bên phát ghi sự kiện vào bảng outbox trong cùng transaction rồi gửi sau; request không gọi Kafka trực tiếp.
+
   Không viết API HTTP nội bộ (`/internal/**`) cho service khác gọi: HTTP chỉ dành cho client đi qua gateway và các
-  chuẩn bắt buộc là HTTP (JWKS cho gateway, callback/webhook của bên thứ ba). Một đường gọi duy nhất nên xác thực,
-  log, retry, ánh xạ lỗi chỉ làm một lần ở `fd-grpc-api`.
+  chuẩn bắt buộc là HTTP (JWKS cho gateway, callback/webhook của bên thứ ba). Mỗi đường có một chỗ duy nhất làm phần
+  chung: xác thực, log, retry, ánh xạ lỗi của gRPC ở `fd-grpc-api`; đọc ghi JSON và tên header của sự kiện ở
+  `fd-event-api`.
 - Service Spring MVC kéo thư viện qua `common-lib`, không khai báo từng lib. Gateway là WebFlux nên chỉ dùng
   `common-dto-lib` (cùng format response), không dùng `common-lib`.
 - `common-lib` chỉ chứa thứ **mọi** service nghiệp vụ cần; thư viện của riêng một service khai báo ở pom của service
@@ -291,6 +300,22 @@ service nhận:  GrpcLoggingInterceptor -> XxxGrpcService -> service nghiệp v�
 
 Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `BusinessException` cùng mã ở service gọi.
 
+### Sự kiện giữa service
+
+Chưa có sự kiện nào. Khi có, luồng là (quy ước chi tiết: [`docs/kafka-conventions.md`](docs/kafka-conventions.md)):
+
+```
+service phát:  request -> service nghiệp vụ (@Transactional): dữ liệu + XxxEventWriter -> bảng outbox_events
+               OutboxRelay (@Scheduled): dòng chưa gửi -> Kafka topic <domain>.events.v<n> (key = ID đối tượng)
+                                         chờ ack -> published_at
+service nhận:  XxxEventListener (consumer group = tên module): header x-request-id -> ThreadContext
+               -> service (@Transactional): processed_events (trùng thì dừng) + dữ liệu -> commit -> ack offset
+               payload hỏng (InvalidEventException) -> DLT <topic>.<service nhận>.DLT; lỗi khác thử lại có backoff
+```
+
+Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùng bằng `eventId`. Request ID đi theo header
+`x-request-id`, nên một ID cho thấy log ở gateway, service phát và service nhận.
+
 ---
 
 ## 5. Database
@@ -326,6 +351,9 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 - Thêm API gRPC: làm đúng theo [`docs/grpc-conventions.md`](docs/grpc-conventions.md) (mẫu code từng file,
   thứ tự các bước). `GrpcConventionsTest` (common-lib) fail nếu proto hay class gRPC sai quy ước. Xử lý lỗi, log,
   header caller, deadline mặc định và cấu hình an toàn của server có sẵn nhờ `fd-grpc-api`, service không viết lại.
+- Thêm sự kiện Kafka: làm đúng theo [`docs/kafka-conventions.md`](docs/kafka-conventions.md) (hợp đồng trong
+  `fd-event-api`, outbox ở bên phát, chống trùng và DLT ở bên nhận). Địa chỉ broker theo lớp cấu hình: lớp 1
+  `localhost:9094` (service chạy trên máy), lớp 2 `kafka:9092` (trong Docker).
 
 ---
 
@@ -343,6 +371,11 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
   `AuthCookies`; frontend dựa vào chúng.
 - **gRPC**: `.proto` đã commit chỉ thêm field mới, không đổi số/kiểu field cũ, field bỏ đi thì `reserved`; package có
   version (`fooddelivery.<service>.v1`). Lỗi nghiệp vụ trả trailer `error-code` (`GrpcMetadataKeys`).
+- **Sự kiện Kafka** (`docs/kafka-conventions.md`): tên topic `<domain>.events.v<n>`, key = ID đối tượng (thứ tự theo
+  key), envelope JSON (`eventId`, `eventType`, `eventVersion`, `occurredAt` UTC, `producer`, `data`), header
+  `event-type` và `x-request-id`. Đã phát thì chỉ thêm field vào `data`, không đổi tên, kiểu hay xoá field, không đổi
+  tên sự kiện; đổi phá vỡ thì tăng `eventVersion` hoặc topic `.v2`. Message còn trong topic tới hết thời gian giữ, bên
+  nhận có thể chạy bản cũ.
 - **Mã lỗi** gửi client (`USER_ALREADY_EXISTS`, `TOKEN_EXPIRED`, `AUTH_UNAVAILABLE`, `INVALID_STATUS_TRANSITION`...):
   client và service khác rẽ nhánh theo chúng.
 - **Migration đã commit** không sửa, không xoá.
@@ -360,6 +393,8 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 | Gọi service khác | Client `XxxGrpcClient` trong `client/` của service gọi, bọc stub gRPC; không dùng HTTP | Ánh xạ lỗi thành `BusinessException`, có deadline |
 | Thêm API gRPC | Theo `docs/grpc-conventions.md`: `.proto` trong `fd-grpc-api/src/main/proto/<service>/v1/` + `XxxGrpcService` (server) + `GrpcClientConfig` và `XxxGrpcClient` (client) | Starter `spring-boot-starter-grpc-server` / `-client` chỉ `groupId` + `artifactId` (version, exclusion Logback lấy từ `pom.xml` gốc); `GrpcConventionsTest` kiểm tra quy ước |
 | Đổi xử lý lỗi / log / header chung của gRPC | `fd-grpc-api`, package `com.fooddelivery.grpc.support` | Áp dụng cho mọi service có gRPC |
+| Phát một sự kiện | Theo `docs/kafka-conventions.md`: record trong `fd-event-api` + `XxxEventWriter` gọi trong transaction nghiệp vụ; service chưa có outbox thì thêm migration `outbox_events`, `OutboxRelay`, `KafkaTopicConfig` | Không gọi `KafkaTemplate` trong request; chỉ thêm field vào sự kiện đã phát |
+| Nhận một sự kiện | Theo `docs/kafka-conventions.md`: `XxxEventListener` + service ghi `processed_events` trong cùng transaction; `KafkaConsumerConfig` (backoff, DLT) | Group = tên module; việc ngoài DB chạy sau commit |
 | Đổi nội dung access token | `TokenService` (auth) **và** `AccessTokenVerifier` (gateway) | Hai bên cùng thứ tự kiểm tra |
 | Thêm service mới | Module `fd-xxx-service` + `<module>` trong `pom.xml` gốc + route ở gateway | Dùng `common-lib`; cập nhật mục 2, 3 của file này và bảng port trong README |
 
@@ -368,7 +403,9 @@ Lỗi của service nhận giữ nguyên mã: status + trailer `error-code` -> `
 ## 9. Test và kiểm thử
 
 - Unit test mỗi service: `./mvnw test -pl <module>`; cả repo: `./mvnw clean install`. Quy tắc và mức độ test trong
-  `CLAUDE.md`. Không dùng tài nguyên thật: Mockito, `HttpServer` cục bộ, gRPC in-process, `Clock` cố định.
+  `CLAUDE.md`. Không dùng tài nguyên thật: Mockito, `HttpServer` cục bộ, gRPC in-process, `KafkaTemplate` mock và
+  `ConsumerRecord` dựng tay, `Clock` cố định. Sự kiện Kafka giữa service kiểm bằng tay với Docker
+  (`docs/kafka-conventions.md` mục 10).
 - Test dùng chung trong gateway: `AccessTokenVerifierTestSupport` (tạo khoá và token mẫu).
 - Kiểm thử ghép nối: mỗi API HTTP một file cURL trong `postman/<module>/` (cách dùng: `postman/README.md`).
 - Checklist nghiệm thu theo từng phần: `docs/auth-login-checklist.md`, `docs/gateway-grpc-checklist.md` (nhật ký giai

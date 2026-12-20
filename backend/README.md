@@ -93,6 +93,8 @@ nhưng **không** port nào của backend được publish: trình duyệt chỉ
 | Delivery Service | `8084` | `GET http://localhost:8084/delivery/health` |
 | Chat Service | `8085` | `GET http://localhost:8085/chat/health` |
 
-Hiện chưa có API gRPC nào. Service gọi nhau chỉ qua gRPC; hợp đồng (file `.proto`) sẽ nằm trong
-`fd-grpc-api/src/main/proto/<service>/v1/`, phần hỗ trợ dùng chung (lỗi, log, header caller) đã có sẵn trong
-`fd-grpc-api`.
+Service nói chuyện với nhau qua gRPC (cần câu trả lời ngay) hoặc sự kiện Kafka (báo việc đã xảy ra, quy ước trong
+[docs/kafka-conventions.md](docs/kafka-conventions.md)); không có API HTTP nội bộ.
+
+Hiện chưa có API gRPC nào. Hợp đồng (file `.proto`) sẽ nằm trong `fd-grpc-api/src/main/proto/<service>/v1/`, phần hỗ
+trợ dùng chung (lỗi, log, header caller) đã có sẵn trong `fd-grpc-api`.

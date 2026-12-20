@@ -36,18 +36,24 @@ Mọi API của service đi qua luồng của `common-api-flow-lib`, mỗi lớp
 6. **Service**: logic nghiệp vụ và mọi kiểm tra cần DB (trùng, tồn tại, trạng thái, quyền trên dữ liệu như "quán này
    có phải của người gọi"), ném `BusinessException` khi vi phạm. ID chủ sở hữu lấy từ `getUserId()`, không từ body.
 
-## gRPC giữa các service
+## Giao tiếp giữa các service: gRPC hoặc sự kiện Kafka
 
-Service gọi nhau **chỉ qua gRPC** (không có API HTTP nội bộ). Thêm hoặc sửa một API gRPC, dù là cái đầu tiên: **đọc
-hết và làm đúng [docs/grpc-conventions.md](docs/grpc-conventions.md)** (thứ tự các bước, code mẫu từng file, tài
-liệu cần cập nhật, cách kiểm tra); không tự nghĩ cách khác. Phần chung (lỗi, log, header caller, deadline mặc định,
-cấu hình an toàn của server) đã có trong `fd-grpc-api`, không viết lại. `GrpcConventionsTest` (common-lib) fail nếu
-`.proto` hay class gRPC sai quy ước: sửa code cho đúng, không sửa test.
+Service nói chuyện với nhau qua đúng hai đường, không có API HTTP nội bộ:
+
+- **gRPC** khi cần câu trả lời ngay (đọc dữ liệu của service khác, hỏi "được không"). Thêm hoặc sửa một API gRPC, dù
+  là cái đầu tiên: **đọc hết và làm đúng [docs/grpc-conventions.md](docs/grpc-conventions.md)** (thứ tự các bước,
+  code mẫu từng file, tài liệu cần cập nhật, cách kiểm tra); không tự nghĩ cách khác. Phần chung (lỗi, log, header
+  caller, deadline mặc định, cấu hình an toàn của server) đã có trong `fd-grpc-api`, không viết lại.
+  `GrpcConventionsTest` (common-lib) fail nếu `.proto` hay class gRPC sai quy ước: sửa code cho đúng, không sửa test.
+- **Sự kiện Kafka** khi báo "việc này đã xảy ra" cho service khác, bên phát không chờ ai. Thêm hoặc sửa một sự kiện:
+  **đọc hết và làm đúng [docs/kafka-conventions.md](docs/kafka-conventions.md)** (topic, key, envelope JSON, tiến hoá
+  hợp đồng, outbox ở bên phát, chống trùng và DLT ở bên nhận, test). Hợp đồng sự kiện chỉ nằm trong `fd-event-api`.
+  Request của client không bao giờ gọi Kafka trực tiếp: sự kiện được ghi vào bảng outbox trong cùng transaction.
 
 ## cURL cho mọi API HTTP
 
-Mỗi API HTTP của backend (kể cả health check) có một file cURL để thử nhanh bằng Postman. Service gọi nhau chỉ qua
-gRPC, không có API HTTP nội bộ.
+Mỗi API HTTP của backend (kể cả health check) có một file cURL để thử nhanh bằng Postman. Không có API HTTP nội bộ:
+service nói chuyện với nhau qua gRPC hoặc sự kiện Kafka (mục trên).
 
 - Mỗi service một thư mục `postman/<module>/`. Tên file là **method viết hoa + path như trong `api-routes.xml` /
   controller, `/` đổi thành `_`** (tên file không được chứa `/`), vd. `POST /auth/login` -> `POST_auth_login.txt`,
@@ -115,8 +121,9 @@ Code chỉ được coi là xong khi có test chứng minh nó chạy đúng. Á
   vì hành vi đổi có chủ đích thì sửa test và ghi rõ lý do trong commit. `@Disabled` chỉ dùng khi có lý do ghi trong
   annotation, vd. `@Disabled("BUG: ...")`, và phải báo lại cho người dùng.
 - **Unit test không dùng tài nguyên thật:** repository mock bằng Mockito, HTTP server phụ thuộc thay bằng
-  `com.sun.net.httpserver.HttpServer` cục bộ, gRPC bằng server in-process (`grpc-inprocess`), thời gian bằng `Clock` cố
-  định. Ví dụ: `AuthServiceLoginTest`, `JwksKeyProviderTest`, `GrpcLoggingInterceptorTest`,
+  `com.sun.net.httpserver.HttpServer` cục bộ, gRPC bằng server in-process (`grpc-inprocess`), Kafka bằng
+  `KafkaTemplate` mock và `ConsumerRecord` dựng tay (không embedded Kafka, không Testcontainers), thời gian bằng `Clock`
+  cố định. Ví dụ: `AuthServiceLoginTest`, `JwksKeyProviderTest`, `GrpcLoggingInterceptorTest`,
   `CallerServiceClientInterceptorTest`.
 - **Trước khi báo xong hoặc commit:** chạy `./mvnw test -pl <module>` cho mọi module bị ảnh hưởng (hoặc `./mvnw clean
   install` khi đổi module dùng chung như `common-lib`, `fd-grpc-api`); tất cả phải pass. Báo lại số test đã chạy, và

@@ -40,7 +40,7 @@ thành request đủ method, header, body.
 
 **URL:** API công khai đi qua gateway `http://localhost:8080`, như frontend. Health check và service chưa có route ở
 gateway (delivery, chat) gọi thẳng cổng của service, chỉ được từ chính máy chạy service (cổng nghe trên
-`127.0.0.1`). Không có API HTTP nội bộ: service gọi nhau chỉ qua gRPC.
+`127.0.0.1`). Không có API HTTP nội bộ: service nói chuyện với nhau qua gRPC hoặc sự kiện Kafka.
 
 **Tài khoản có role khác `CUSTOMER`:** đăng ký luôn ra `CUSTOMER`, chưa có API cấp role. Để thử API của chủ quán
 (`POST_restaurant_restaurants.txt`) hay của admin (`*_restaurant_admin_*.txt`, role `ADMIN`), đăng ký một tài khoản bằng `POST_auth_register.txt`, đổi role trong database

@@ -671,7 +671,7 @@ Cùng commit với code (quy tắc của `CLAUDE.md`):
 
 | Không | Vì sao |
 |---|---|
-| API HTTP nội bộ (`/internal/**`) thay cho gRPC | Service gọi nhau chỉ qua gRPC (`ARCHITECTURE.md` mục 2) |
+| API HTTP nội bộ (`/internal/**`) thay cho gRPC | Cần câu trả lời ngay thì chỉ dùng gRPC; báo việc đã xảy ra thì dùng sự kiện Kafka (`docs/kafka-conventions.md`), không có đường thứ ba (`ARCHITECTURE.md` mục 2) |
 | Bật reflection, đặt `spring.grpc.server.address=0.0.0.0` trong `application.properties` | Lộ hợp đồng và cổng ra LAN; deploy ghi đè bằng biến môi trường |
 | Trả class protobuf (`UserResponse`) ra khỏi `XxxGrpcClient` | Đổi hợp đồng thì phải sửa cả service gọi; dùng record |
 | Tự viết switch `Status.Code` -> `BusinessException` ở client | Dùng `GrpcClientErrors` để mọi client giống nhau |
