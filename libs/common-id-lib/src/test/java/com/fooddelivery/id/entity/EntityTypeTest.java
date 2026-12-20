@@ -21,7 +21,7 @@ class EntityTypeTest {
     @Test
     void codesAreStable() {
         assertThat(Arrays.stream(EntityType.values()).map(EntityType::getCode))
-                .containsExactly(1, 2, 3, 4, 5, 6, 7);
+                .containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
     }
 
     // IdUtils writes the code as one digit of the ID
@@ -39,7 +39,7 @@ class EntityTypeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 8, -1})
+    @ValueSource(ints = {0, 9, -1})
     void fromCodeRejectsUnknownCodes(int code) {
         assertThatThrownBy(() -> EntityType.fromCode(code)).isInstanceOf(IllegalArgumentException.class);
     }

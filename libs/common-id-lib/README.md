@@ -44,6 +44,9 @@ Các service trong dự án đã có lib này qua `common-lib`. Nếu muốn dù
 | `PAYMENT` | 5 | Payment | Thanh toán |
 | `REFRESH_TOKEN` | 6 | Refresh token | Mã làm mới phiên đăng nhập |
 | `RESTAURANT_REVIEW` | 7 | Restaurant review | Lượt duyệt nhà hàng |
+| `NOTIFICATION` | 8 | Notification | Thông báo |
+
+Mã chỉ có một chữ số (1-9), nên chỉ còn trống mã `9`.
 
 ---
 

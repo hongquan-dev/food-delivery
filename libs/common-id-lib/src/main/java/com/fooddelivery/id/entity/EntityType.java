@@ -16,7 +16,9 @@ public enum EntityType {
     PAYMENT(5, "Payment", "Thanh toán"),
     REFRESH_TOKEN(6, "Refresh token", "Mã làm mới phiên đăng nhập"),
     // One step of the admin review of a restaurant (restaurant_reviews of fd-restaurant-service)
-    RESTAURANT_REVIEW(7, "Restaurant review", "Lượt duyệt nhà hàng");
+    RESTAURANT_REVIEW(7, "Restaurant review", "Lượt duyệt nhà hàng"),
+    // A notification shown in the app, e.g. to admins when a restaurant is submitted (fd-notification-service)
+    NOTIFICATION(8, "Notification", "Thông báo");
 
     // Digit written into the ID; must stay unique and stable
     private final int code;
