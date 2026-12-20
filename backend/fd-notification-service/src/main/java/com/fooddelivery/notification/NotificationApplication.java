@@ -2,6 +2,7 @@ package com.fooddelivery.notification;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * Entry point of the notification service, which owns the notifications shown in the app, e.g. to admins when a
@@ -12,6 +13,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * route's JSON Schema, then the route's validator runs before the controller.
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class NotificationApplication {
     public static void main(String[] args) {
         SpringApplication.run(NotificationApplication.class, args);

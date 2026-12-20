@@ -167,10 +167,10 @@ docker compose down -v     # xoá container VÀ dữ liệu (database, Kafka); l
 ```
 Trình duyệt ──► fd-frontend (nginx) :8000
                  ├─ /         → file React đã build
-                 └─ /api/**   → bỏ /api → fd-gateway :8080 ──► fd-auth :8081      ┐
-                                                           ├─► fd-restaurant :8082 ├─► fd-postgres :5432
-                                                           └─► fd-order :8083      │
-                               fd-notification :8086 (chưa có route ở gateway) ────┘
+                 └─ /api/**   → bỏ /api → fd-gateway :8080 ──► fd-auth :8081         ┐
+                                                           ├─► fd-restaurant :8082   ├─► fd-postgres :5432
+                                                           ├─► fd-order :8083        │
+                                                           └─► fd-notification :8086 ┘
                                fd-kafka :9092 (sự kiện giữa các service: restaurant ──► notification)
                                (mọi thứ bên phải nginx chỉ nằm trong mạng Docker)
 ```

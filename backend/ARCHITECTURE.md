@@ -26,7 +26,9 @@ health check. Chưa có API gRPC nào: `fd-grpc-api` mới có phần hỗ trợ
 dùng chung, sẵn cho API gRPC đầu tiên. Sự kiện Kafka: `fd-event-api` có hợp đồng của sự kiện đầu tiên
 (`RestaurantSubmittedForReview`); restaurant ghi nó vào bảng outbox khi chủ quán gửi duyệt và `OutboxRelay` gửi lên
 topic `restaurant.events.v1`; notification-service nhận nó và tạo một thông báo cho mọi admin (chống trùng, payload
-hỏng sang DLT); quy ước ở `docs/kafka-conventions.md`. Notification-service chưa có API thông báo, chưa có WebSocket.
+hỏng sang DLT); quy ước ở `docs/kafka-conventions.md`. Notification-service có API cho admin qua gateway (danh sách
+theo cursor, số chưa đọc, chi tiết, đọc / chưa đọc / đọc hết, trạng thái đọc riêng từng người) và xoá thông báo cũ hơn
+90 ngày; chưa có WebSocket.
 
 ---
 
@@ -59,11 +61,11 @@ food-delivery-libs (~/.m2)
 | `common-lib` | - | Không có code Java: gom dependency chung cho service Spring MVC (4 lib của `food-delivery-libs`, JPA, PostgreSQL, Flyway, Log4j2) và `log4j2-spring.xml` chung | - |
 | `fd-grpc-api` | - | Thư viện (jar), không chạy như service. Hợp đồng gRPC giữa service: file `.proto` trong `src/main/proto` (sinh code bằng `protobuf-maven-plugin`; hiện chưa có), `GrpcMetadataKeys`; và phần hỗ trợ gRPC dùng chung, tự đăng ký vào mọi service có gRPC server/client (`GrpcSupportAutoConfiguration`) | - |
 | `fd-event-api` | - | Thư viện (jar), không chạy như service. Hợp đồng sự kiện Kafka giữa service: tên topic (`Topics`), tên header (`EventHeaders`), envelope JSON (`EventEnvelope`), một record cho mỗi sự kiện, và cách đọc ghi JSON duy nhất (`EventJson`). Chỉ phụ thuộc Jackson (`optional`), không phụ thuộc Kafka hay Spring | - |
-| `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`; kiểm tra access token (`JwtAuth`) trước order và restaurant | - |
+| `fd-gateway-service` | 8080 | Cổng duy nhất cho client: route `/auth/**`, `/order/**`, `/restaurant/**`, `/notification/**`; kiểm tra access token (`JwtAuth`) trước order, restaurant và notification | - |
 | `fd-auth-service` | 8081 | Tài khoản, đăng nhập, phiên (refresh token), ký access token RS256, JWKS | `FD_auth_db` |
 | `fd-order-service` | 8083 | Đơn hàng (chưa có nghiệp vụ, chỉ có health check) | `FD_order_db` (chưa có bảng) |
 | `fd-restaurant-service` | 8082 | Nhà hàng (chủ quán tạo, gửi duyệt lại; admin duyệt), sau này món ăn, menu; phát sự kiện Kafka qua bảng outbox | `FD_restaurant_db` |
-| `fd-notification-service` | 8086 | Thông báo trong app (vd. báo admin khi chủ quán gửi duyệt quán): nhận sự kiện Kafka, lưu theo role hoặc theo user, trạng thái đọc riêng từng người; hiện mới có khung và health check | `FD_notification_db` |
+| `fd-notification-service` | 8086 | Thông báo trong app (vd. báo admin khi chủ quán gửi duyệt quán): nhận sự kiện Kafka, lưu theo role hoặc theo user, trạng thái đọc riêng từng người; API REST cho admin, xoá thông báo cũ | `FD_notification_db` |
 | `fd-delivery-service` | 8084 | Giao hàng (chưa có nghiệp vụ) | - |
 | `fd-chat-service` | 8085 | Chat (chưa có nghiệp vụ) | - |
 
@@ -263,24 +265,32 @@ tạo quán ──SUBMITTED──> PENDING ──approve──> ACTIVE ──sus
 | Class | Package | Vai trò | Test |
 |---|---|---|---|
 | `NotificationApplication` | (gốc) | Entry point | (không cần) |
-| `NotificationController` | `controller` | `GET /notification/health` | (không cần) |
+| `NotificationController` | `controller` | `GET /notification/health`; API của người nhận dưới `/notification/notifications` (`<roles>ADMIN</roles>`): danh sách, số chưa đọc, chi tiết, đọc, chưa đọc, đọc hết; người gọi từ `X-User-Id` / `X-User-Role` | `NotificationControllerTest` |
+| `NotificationValidator` | `validation` | `validateList`: `size` 1-50, `before` số dương, `unreadOnly` đúng `true` / `false`, sai -> 400 `INVALID_QUERY_PARAMETERS` (mỗi tham số một field lỗi); `validateId`: `{id}` số dương, sai -> 400 `INVALID_NOTIFICATION_ID` | `NotificationValidatorTest` |
 | `ClockConfig` | `config` | Bean `Clock` (UTC), để test dùng thời gian cố định | (bean) |
 | `SchedulingConfig` | `config` | Bật scheduler cho `@Scheduled` | (không cần) |
+| `NotificationProperties` | `config` | `notification.*`: thời gian giữ (mặc định 90 ngày), số dòng xoá mỗi lệnh; sai -> không khởi động | `NotificationPropertiesTest` |
 | `KafkaConsumerConfig` | `config` | `DefaultErrorHandler` của mọi listener: `InvalidEventException` không thử lại, gửi nguyên record sang `<topic>.notification.DLT`; lỗi khác thử lại tại chỗ 1s, 2s... tối đa 30s một lần, không giới hạn; `NewTopic` của DLT (3 partition, giữ 30 ngày) | `KafkaConsumerConfigTest` |
 | `RestaurantEventListener` | `event` | `@KafkaListener` `restaurant.events.v1` (group `fd-notification-service`): `x-request-id` -> `ThreadContext`; bỏ qua `event-type` khác; thiếu `event-type`, JSON hỏng, `eventVersion` lạ -> `InvalidEventException`; gọi `NotificationService` | `RestaurantEventListenerTest` |
 | `NotificationCreated` | `event` | Sự kiện Spring trong transaction tạo thông báo, cho việc chạy sau commit (đẩy WebSocket) | (record) |
-| `NotificationService` | `service` | `createFromSubmission`: một transaction ghi `processed_events` (đã có -> không làm gì) và một thông báo `recipient_role = ADMIN`, `fromStatus` `null` -> `RESTAURANT_SUBMITTED`, `REJECTED` -> `RESTAURANT_RESUBMITTED`, giá trị khác -> `InvalidEventException`; phát `NotificationCreated` | `NotificationServiceTest` |
+| `ReadStateChanged` | `event` | Sự kiện Spring trong transaction đổi trạng thái đọc của một user (chỉ khi thật sự đổi), cho việc chạy sau commit (đồng bộ các tab) | (record) |
+| `NotificationService` | `service` | `createFromSubmission`: một transaction ghi `processed_events` (đã có -> không làm gì) và một thông báo `recipient_role = ADMIN`, `fromStatus` `null` -> `RESTAURANT_SUBMITTED`, `REJECTED` -> `RESTAURANT_RESUBMITTED`, giá trị khác -> `InvalidEventException`; phát `NotificationCreated`. Phía đọc: người gọi thấy thông báo gửi cho role của họ hoặc cho chính họ, khác -> 404 `NOTIFICATION_NOT_FOUND` (không lộ là có); trang theo cursor `before` (lấy thừa một dòng để biết còn trang sau); đọc / chưa đọc / đọc hết trên trạng thái của chính người gọi, gọi lại không lỗi, phát `ReadStateChanged` khi có đổi | `NotificationServiceTest` |
+| `NotificationCleanupService` | `service` | `@Scheduled` (`notification.cleanup-cron`): xoá thông báo cũ hơn `notification.retention` (trạng thái đọc xoá theo nhờ `ON DELETE CASCADE`) và `processed_events` cùng tuổi, từng lô tới hết | `NotificationCleanupServiceTest` |
+| `NotificationDto` | `dto` | Thông báo trả cho client: `id`, `type`, `data` (object JSON), `createdAt`, `readAt` của người gọi (`null` = chưa đọc) | `NotificationDtoTest` |
+| `NotificationPage` | `dto` | Một trang: `items` mới nhất trước, `nextCursor` (`null` khi hết); kích thước mặc định 20, tối đa 50 | (record) |
+| `UnreadCountDto` | `dto` | `count`: số chưa đọc của người gọi | (record) |
 | `RestaurantNotificationData` | `common.model` | `data` JSON của hai loại thông báo quán (ID quán, chủ quán, tên, địa chỉ, SĐT, lúc gửi, lý do từ chối trước) | (record) |
 | `Notification` | `common.model` | Entity bảng `notifications`: `type`, đúng một trong `recipientRole` / `recipientUserId`, `data` JSONB (frontend dựng câu chữ), `sourceEventId`; ID từ `IdUtils` (`EntityType.NOTIFICATION`), không sửa sau khi tạo | (entity) |
 | `NotificationType` | `common.model` | `RESTAURANT_SUBMITTED`, `RESTAURANT_RESUBMITTED` | (enum) |
 | `NotificationRead` | `common.model` | Entity bảng `notification_reads`: một người đã đọc một thông báo (có dòng = đã đọc) | (entity) |
 | `NotificationReadId` | `common.model` | Khoá `(notification_id, user_id)` của `NotificationRead` | (record) |
 | `ProcessedEvent` | `common.model` | Entity bảng `processed_events`: `eventId` của sự kiện Kafka đã xử lý, để chống trùng | (entity) |
-| `NotificationRepository` | `repository` | JPA `notifications` | (Spring Data) |
-| `NotificationReadRepository` | `repository` | JPA `notification_reads` | (Spring Data) |
-| `ProcessedEventRepository` | `repository` | JPA `processed_events`; `insertIfAbsent` (`ON CONFLICT DO NOTHING`) trả 0 khi sự kiện đã xử lý | (Spring Data) |
+| `NotificationRepository` | `repository` | JPA `notifications`; truy vấn theo người đọc (gửi cho role hoặc cho user, kèm `read_at` của người đó): `findVisible` (trang theo `id` giảm dần), `findVisibleById`, `countUnread`; `deleteCreatedBefore` theo lô | (Spring Data) |
+| `VisibleNotification` | `repository` | Dòng kết quả: thông báo + `readAt` của người đọc | (record) |
+| `NotificationReadRepository` | `repository` | JPA `notification_reads`; `insertIfAbsent`, `deleteRead`, `insertAllVisible` trả số dòng đổi, để biết trạng thái có thật sự đổi | (Spring Data) |
+| `ProcessedEventRepository` | `repository` | JPA `processed_events`; `insertIfAbsent` (`ON CONFLICT DO NOTHING`) trả 0 khi sự kiện đã xử lý; `deleteProcessedBefore` theo lô | (Spring Data) |
 
-Resource: `api-routes.xml` (1 API), `db/migration/V1__create_notifications.sql`, `application.properties`.
+Resource: `api-routes.xml` (7 API), `db/migration/V1__create_notifications.sql`, `application.properties`.
 
 ### fd-delivery-service, fd-chat-service
 
@@ -301,10 +311,11 @@ Chỉ có entry point và health check, chưa dùng `common-lib` hay API flow:
 Client ──> gateway :8080
             ├─ POST /auth/login, /auth/register  RateLimit: quá N request/IP/path -> 429 ──> auth :8081
             ├─ /auth/**   ───────────────────────────────────────────────> auth :8081
-            └─ /order/**, /restaurant/**
+            └─ /order/**, /restaurant/**, /notification/**
                           JwtAuth: cookie access_token -> AccessTokenVerifier (key từ JwksKeyProvider)
                           sai/thiếu -> 401 UNAUTHENTICATED, hết hạn -> 401 TOKEN_EXPIRED, chưa có key -> 503
-                          hợp lệ -> xoá X-User-Id/X-User-Role của client, gắn từ token ──> order :8083 / restaurant :8082
+                          hợp lệ -> xoá X-User-Id/X-User-Role của client, gắn từ token
+                          ──> order :8083 / restaurant :8082 / notification :8086
 ```
 
 Mọi request qua gateway có **request ID**: `RequestIdGlobalFilter` (chạy trước mọi filter) gắn `X-Request-Id` gửi
@@ -313,7 +324,7 @@ pattern in `[requestId]`; gọi gRPC thì `RequestIdClientInterceptor` -> `Reque
 service nhận. Tìm một ID là thấy mọi dòng log của request ở mọi service. Hợp đồng (tên header, định dạng) là
 `RequestIds` của common-dto-lib.
 
-Trong mỗi service Spring MVC (auth, order, restaurant), request đi qua luồng của `common-api-flow-lib`:
+Trong mỗi service Spring MVC (auth, order, restaurant, notification), request đi qua luồng của `common-api-flow-lib`:
 `api-routes.xml` (404) -> `<roles>` của route so với `X-User-Role` (thiếu `X-User-Id` -> 401 `UNAUTHENTICATED`, sai
 role -> 403 `ACCESS_DENIED`) -> JSON Schema (400) -> validator (400 + field lỗi) -> controller -> service (lỗi nghiệp
 vụ, cần DB, quyền trên dữ liệu như "quán này có phải của người gọi") -> `ApiResponse`. Auth có thêm
@@ -399,7 +410,8 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   đúng một người nhận: `recipient_role` theo tên `UserRole` hoặc `recipient_user_id`, không khoá ngoại vì user ở
   database khác; `type` `CHECK` theo `NotificationType`; `data` JSONB; index theo người nhận + `id` giảm dần),
   `notification_reads` (khoá `(notification_id, user_id)`, khoá ngoại `ON DELETE CASCADE`), `processed_events`
-  (`event_id` khoá chính). Mọi giờ là `TIMESTAMPTZ` (`Instant`).
+  (`event_id` khoá chính). Mọi giờ là `TIMESTAMPTZ` (`Instant`). `NotificationCleanupService` xoá định kỳ thông báo
+  cũ hơn 90 ngày (cấu hình được) cùng trạng thái đọc của chúng, và `processed_events` cùng tuổi.
 
 ---
 
@@ -410,7 +422,8 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   khi chạy trong Docker), `../.env` (bí mật, đọc qua `spring.config.import` hoặc biến môi trường). Nhóm chính: `auth.*`
   (`AuthProperties`: JWT, cookie, thời hạn token, origin cho phép), `auth.login.*` (`LoginThrottleProperties`),
   `auth.cleanup.*` (`CleanupProperties`, lịch chạy `auth.cleanup.cron`), `restaurant.outbox.*` (`OutboxProperties`,
-  lịch chạy `poll-interval`, `cleanup-cron`), `gateway.auth.*` (`GatewayAuthProperties`),
+  lịch chạy `poll-interval`, `cleanup-cron`), `notification.*` (`NotificationProperties`, lịch chạy
+  `notification.cleanup-cron`), `gateway.auth.*` (`GatewayAuthProperties`),
   `gateway.rate-limit.*` (`RateLimitProperties`), `api-flow.*` (thư viện).
 - Route của gateway: `spring.cloud.gateway.server.webflux.routes[*]` trong `application.properties` của gateway; route
   cần đăng nhập thêm `filters[0]=JwtAuth`, route cần chống spam thêm `RateLimit`.
@@ -442,8 +455,9 @@ Gửi là at-least-once: relay có thể gửi trùng, bên nhận chống trùn
   `event-type` và `x-request-id`. Đã phát thì chỉ thêm field vào `data`, không đổi tên, kiểu hay xoá field, không đổi
   tên sự kiện; đổi phá vỡ thì tăng `eventVersion` hoặc topic `.v2`. Message còn trong topic tới hết thời gian giữ, bên
   nhận có thể chạy bản cũ.
-- **Mã lỗi** gửi client (`USER_ALREADY_EXISTS`, `TOKEN_EXPIRED`, `AUTH_UNAVAILABLE`, `INVALID_STATUS_TRANSITION`...):
-  client và service khác rẽ nhánh theo chúng.
+- **Mã lỗi** gửi client (`USER_ALREADY_EXISTS`, `TOKEN_EXPIRED`, `AUTH_UNAVAILABLE`, `INVALID_STATUS_TRANSITION`,
+  `NOTIFICATION_NOT_FOUND`, `INVALID_NOTIFICATION_ID`, `INVALID_QUERY_PARAMETERS`...): client và service khác rẽ nhánh
+  theo chúng.
 - **Migration đã commit** không sửa, không xoá.
 
 ---

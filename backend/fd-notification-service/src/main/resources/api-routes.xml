@@ -1,9 +1,61 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <routes>
-    <!-- Health check in plain text, called directly on port 8086 (no gateway route yet) -->
+    <!-- Health check in plain text, public at the gateway (gateway.auth.public-paths) -->
     <route>
         <method>GET</method>
         <path>/notification/health</path>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+
+    <!-- Caller's notifications newest first: validator checks size, before, unreadOnly; NotificationService filters -->
+    <route>
+        <method>GET</method>
+        <path>/notification/notifications</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.notification.validation.NotificationValidator.validateList</validator>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+
+    <!-- Unread count of the caller, nothing to check; exact path, so it is matched before /{id} -->
+    <route>
+        <method>GET</method>
+        <path>/notification/notifications/unread-count</path>
+        <roles>ADMIN</roles>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+
+    <!-- One notification: validator checks the ID, NotificationService 404 if the caller does not see it -->
+    <route>
+        <method>GET</method>
+        <path>/notification/notifications/{id}</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.notification.validation.NotificationValidator.validateId</validator>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+
+    <!-- Marks one notification read, no body: validator checks the ID, NotificationService 404 as above -->
+    <route>
+        <method>POST</method>
+        <path>/notification/notifications/{id}/read</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.notification.validation.NotificationValidator.validateId</validator>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+
+    <!-- Marks one notification unread, no body: validator checks the ID, NotificationService 404 as above -->
+    <route>
+        <method>POST</method>
+        <path>/notification/notifications/{id}/unread</path>
+        <roles>ADMIN</roles>
+        <validator>com.fooddelivery.notification.validation.NotificationValidator.validateId</validator>
+        <controller>com.fooddelivery.notification.controller.NotificationController</controller>
+    </route>
+
+    <!-- Marks every notification of the caller read, no body, nothing to check -->
+    <route>
+        <method>POST</method>
+        <path>/notification/notifications/read-all</path>
+        <roles>ADMIN</roles>
         <controller>com.fooddelivery.notification.controller.NotificationController</controller>
     </route>
 </routes>

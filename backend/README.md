@@ -60,7 +60,8 @@ việc là `backend/`, module hay thư mục gốc; trong Docker, compose truy�
 ```
 Client ──> gateway :8080 ── /auth/**  (login, register: RateLimit theo IP) ──> auth :8081
                          ├─ /order/** (JwtAuth: kiểm tra token, gắn X-User-Id, X-User-Role) ──> order :8083
-                         └─ /restaurant/** (JwtAuth như order; role từng API do service kiểm tra) ──> restaurant :8082
+                         ├─ /restaurant/** (JwtAuth như order; role từng API do service kiểm tra) ──> restaurant :8082
+                         └─ /notification/** (JwtAuth như restaurant) ──> notification :8086
 ```
 
 Mỗi response có header `X-Request-Id`; mọi dòng log của request đó, ở mọi service, có cùng ID trong `[...]` sau tên
@@ -74,7 +75,8 @@ giai đoạn trước; gRPC `GetUser` trong đó đã bị xoá). Việc còn l�
 ## Service Ports
 
 Client (frontend, Postman) chỉ gọi qua API Gateway `8080`; gateway chuyển `/auth/**` sang auth-service,
-`/order/**` và `/restaurant/**` (sau khi kiểm tra token) sang order-service và restaurant-service. Các port còn lại là nội bộ, không được mở ra ngoài: service
+`/order/**`, `/restaurant/**` và `/notification/**` (sau khi kiểm tra token) sang order-service, restaurant-service và
+notification-service. Các port còn lại là nội bộ, không được mở ra ngoài: service
 phía sau tin header `X-User-Id` do gateway gắn.
 
 Vì vậy chỉ gateway nghe trên mọi địa chỉ. Các service khác chỉ nghe trên `127.0.0.1` (`server.address`; gRPC server

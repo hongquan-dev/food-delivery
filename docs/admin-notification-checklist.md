@@ -400,20 +400,23 @@ Commit gợi ý: `feat(notification): consume restaurant submission events into 
   | `POST /notification/notifications/{id}/unread` | Đánh dấu chưa đọc |
   | `POST /notification/notifications/read-all` | Đánh dấu đã đọc mọi thông báo người gọi thấy |
 
-- [ ] `NotificationValidator`: `size`, `before`, `{id}` là số dương, `unreadOnly` là boolean
+- [ ] `NotificationValidator`: `size` 1–50, `before` số dương, `unreadOnly` đúng `true` / `false` (sai -> 400
+      `INVALID_QUERY_PARAMETERS`, mỗi tham số sai một field lỗi); `{id}` số dương (sai -> 400 `INVALID_NOTIFICATION_ID`)
 - [ ] `NotificationService`: người gọi thấy thông báo có `recipient_role` = role của họ hoặc `recipient_user_id` = ID của
-      họ; `readAt` là của chính người gọi [D9]; đổi trạng thái đọc thì phát sự kiện nội bộ `ReadStateChanged(userId)`
-      (cho bước 10)
-- [ ] DTO: `NotificationDto` (`id`, `type`, `data`, `createdAt`, `readAt`), `NotificationPage`, `UnreadCountDto`
-- [ ] `NotificationCleanupService` + `NotificationProperties` (`notification.retention=90d`, lịch chạy, kích thước lô)
-      [D16]
+      họ; `readAt` là của chính người gọi [D9]; trạng thái đọc thật sự đổi thì phát sự kiện nội bộ
+      `ReadStateChanged(userId)` (cho bước 10); `read` / `unread` trả thông báo sau khi đổi, `read-all` trả số chưa đọc
+- [ ] DTO: `NotificationDto` (`id`, `type`, `data` là object JSON, `createdAt`, `readAt` giờ UTC), `NotificationPage`,
+      `UnreadCountDto`
+- [ ] `NotificationCleanupService` + `NotificationProperties` (`notification.retention=90d`,
+      `notification.cleanup-cron`, `notification.cleanup-batch-size`) [D16]
 - [ ] Gateway: `services.notification.http-url` (lớp 1 `http://localhost:8086`, lớp 2 `http://notification:8086`),
       route `/notification/**` với `JwtAuth`, `/notification/health` vào `gateway.auth.public-paths`; `backend/README.md`
       (câu gateway chuyển path nào sang service nào)
 - [ ] Một file cURL cho mỗi API, `postman/README.md`
 - [ ] Test: `NotificationValidatorTest`, `NotificationServiceTest` (quyền xem, 404 với thông báo không thuộc mình, đọc
       hai lần, chưa đọc, đọc hết, `unreadOnly`, `nextCursor`), `NotificationCleanupServiceTest`,
-      `NotificationControllerTest` (mỏng)
+      `NotificationPropertiesTest`, `NotificationDtoTest`, `NotificationControllerTest` (mỏng). Quyền xem nằm trong
+      truy vấn JPQL nên kiểm bằng hai admin ở phần kiểm tra bên dưới
 - [ ] `backend/ARCHITECTURE.md`, mã lỗi mới vào mục 7
 
 **Kiểm tra** (qua gateway `:8080` bằng cURL, hai tài khoản admin `admin01`, `admin02`, một tài khoản chủ quán):
@@ -424,7 +427,8 @@ Commit gợi ý: `feat(notification): consume restaurant submission events into 
 - [ ] Đánh dấu chưa đọc, đọc hết chạy đúng; `unreadOnly=true` chỉ trả chưa đọc
 - [ ] `size=2` rồi đi theo `nextCursor` tới hết: không thiếu, không lặp
 - [ ] `size=51` -> 400; ID không tồn tại -> 404 `NOTIFICATION_NOT_FOUND`
-- [ ] Đặt tạm `notification.retention` ngắn (vd. `1m`): thông báo cũ và trạng thái đọc của nó bị xoá
+- [ ] Đặt tạm `notification.retention` ngắn (vd. `1m`, kèm `notification.cleanup-cron=0 * * * * *`; trong Docker là
+      biến `NOTIFICATION_RETENTION`, `NOTIFICATION_CLEANUPCRON`): thông báo cũ và trạng thái đọc của nó bị xoá
 - [ ] Đạt
 
 Commit gợi ý: `feat(notification): add notification REST API for admins`

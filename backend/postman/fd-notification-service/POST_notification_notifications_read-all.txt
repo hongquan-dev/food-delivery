@@ -1,0 +1,2 @@
+curl --location --request POST 'http://localhost:8080/notification/notifications/read-all' \
+--header 'Cookie: access_token=PASTE_ACCESS_TOKEN'

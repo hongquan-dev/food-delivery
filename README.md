@@ -15,15 +15,14 @@ Hai cách chạy, chung một database và một Kafka:
 
 ```
 Cả hệ thống trong Docker (docker compose up -d --build):
-  trình duyệt ──► nginx :8000 ──(/api)──► gateway ──► auth, restaurant, order ──► postgres, kafka
+  trình duyệt ──► nginx :8000 ──(/api)──► gateway ──► auth, restaurant, order, notification ──► postgres, kafka
                   (cổng duy nhất mở ra máy, chỉ 127.0.0.1)        (chỉ trong mạng Docker)
-                                          notification (chưa có route ở gateway) ──► postgres, kafka
 
 Code trên máy (chỉ hạ tầng trong Docker: postgres, db-init, kafka, docker-compose.dev.yml):
-  frontend :5173 ──(/api, Vite proxy)──► gateway :8080 ──► auth :8081, restaurant :8082, order :8083
+  frontend :5173 ──(/api, Vite proxy)──► gateway :8080 ──► auth :8081, restaurant :8082, order :8083,
+                                                            notification :8086
                                                             ├──► postgres 127.0.0.1:5432 (container)
                                                             └──► kafka    127.0.0.1:9094 (container)
-                                         notification :8086 (chưa có route ở gateway) ──► postgres, kafka
 
 libs ──(mvn install)──► ~/.m2 ──► common-lib của backend (trong Docker: build từ source cùng backend)
 ```
