@@ -475,20 +475,20 @@ Commit gợi ý: `feat(notification): push new notifications to admins over WebS
 
 ## Bước 11. Route WebSocket ở gateway, proxy Vite và nginx
 
-- [ ] Gateway: `services.notification.ws-url=ws://localhost:8086` (lớp 2 `ws://notification:8086`); route
+- [x] Gateway: `services.notification.ws-url=ws://localhost:8086` (lớp 2 `ws://notification:8086`); route
       `notification-ws-route` với `order=-1`, `Path=/notification/ws`, `JwtAuth`
-- [ ] `frontend/vite.config.ts`: `ws: true` cho proxy `/api`
-- [ ] `frontend/nginx.conf`: location `/api/notification/ws` cùng cách bỏ `/api`, `proxy_http_version 1.1`, header
+- [x] `frontend/vite.config.ts`: `ws: true` cho proxy `/api`
+- [x] `frontend/nginx.conf`: location `/api/notification/ws` cùng cách bỏ `/api`, `proxy_http_version 1.1`, header
       `Upgrade` / `Connection`, `proxy_read_timeout` lớn hơn chu kỳ ping; giữ khớp với Vite (`CLAUDE.md` gốc)
-- [ ] `backend/ARCHITECTURE.md` (route gateway), `frontend/ARCHITECTURE.md` (proxy)
+- [x] `backend/ARCHITECTURE.md` (route gateway), `frontend/ARCHITECTURE.md` (proxy)
 
 **Kiểm tra:**
-- [ ] Qua gateway: `wscat -c ws://localhost:8080/notification/ws -H "Cookie: access_token=<token admin>"
+- [x] Qua gateway: `wscat -c ws://localhost:8080/notification/ws -H "Cookie: access_token=<token admin>"
       -o http://localhost:5173` kết nối được; không cookie -> 401; token hết hạn -> 401
-- [ ] `npm run dev`, đăng nhập admin, DevTools > Network > WS: `/api/notification/ws` trả `101 Switching Protocols`
-- [ ] `docker compose up -d --build`, `http://localhost:8000`: như trên
-- [ ] REST `/api/notification/notifications` qua Vite và nginx vẫn chạy
-- [ ] Đạt
+- [x] `npm run dev`, đăng nhập admin, DevTools > Network > WS: `/api/notification/ws` trả `101 Switching Protocols`
+- [x] `docker compose up -d --build`, `http://localhost:8000`: như trên
+- [x] REST `/api/notification/notifications` qua Vite và nginx vẫn chạy
+- [x] Đạt
 
 Commit gợi ý: `feat(gateway): route notification WebSocket through the gateway, Vite and nginx`
 

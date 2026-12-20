@@ -11,10 +11,12 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotificationIcon } from '@/features/admin/components/notification-icon'
 import {
-  useAdminNotifications,
+  notificationRows,
   useMarkAllNotificationsRead,
-} from '@/features/admin/hooks/use-admin'
-import { adminNotificationPath, countUnread } from '@/features/admin/notifications'
+  useNotificationList,
+  useUnreadCount,
+} from '@/features/admin/hooks/use-notifications'
+import { adminNotificationPath, notificationText } from '@/features/admin/notifications'
 import { formatRelative } from '@/lib/format'
 import { paths } from '@/routes/paths'
 import { cn } from '@/lib/utils'
@@ -22,8 +24,8 @@ import { cn } from '@/lib/utils'
 const PREVIEW_COUNT = 5
 
 /**
- * Chuông thông báo của trang quản trị: số chưa đọc trên chuông, bấm mở 5 thông báo mới nhất và lối sang trang
- * thông báo. `tone="dark"` cho menu nền cà tím, `light` cho thanh trên di động.
+ * Chuông thông báo của trang quản trị: số chưa đọc trên chuông (từ API, tính cả thông báo chưa tải), bấm mở 5
+ * thông báo mới nhất và lối sang trang thông báo. Dùng chung cache với trang thông báo. `tone="dark"` cho menu nền cà tím, `light` cho thanh trên di động.
  */
 export function NotificationBell({
   tone,
@@ -32,9 +34,10 @@ export function NotificationBell({
   tone: 'dark' | 'light'
   align?: 'start' | 'end'
 }) {
-  const notifications = useAdminNotifications()
+  const notifications = useNotificationList()
+  const unread = useUnreadCount().data ?? 0
   const markAll = useMarkAllNotificationsRead()
-  const unread = countUnread(notifications.data)
+  const preview = notificationRows(notifications.data).slice(0, PREVIEW_COUNT)
 
   return (
     <DropdownMenu>
@@ -102,16 +105,16 @@ export function NotificationBell({
             <span className="font-semibold">Chưa tải được thông báo</span>
             <span className="text-[13px] text-muted-foreground">Bấm để thử lại.</span>
           </DropdownMenuItem>
-        ) : notifications.data.length === 0 ? (
+        ) : preview.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
             Chưa có thông báo nào.
           </p>
         ) : (
-          notifications.data.slice(0, PREVIEW_COUNT).map((notification) => (
+          preview.map((notification) => (
             <DropdownMenuItem key={notification.id} asChild className="items-start gap-3 py-2.5">
               <Link to={adminNotificationPath(notification.id)}>
                 <NotificationIcon
-                  kind={notification.kind}
+                  type={notification.type}
                   unread={!notification.readAt}
                   className="size-9"
                 />
@@ -122,7 +125,7 @@ export function NotificationBell({
                       notification.readAt ? 'text-muted-foreground' : 'font-semibold',
                     )}
                   >
-                    {notification.title}
+                    {notificationText(notification).title}
                   </span>
                   <time
                     dateTime={notification.createdAt}

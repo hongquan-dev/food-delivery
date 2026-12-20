@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { NotificationIcon } from '@/features/admin/components/notification-icon'
-import { NOTIFICATION_KIND } from '@/features/admin/notifications'
+import { notificationKind, notificationText } from '@/features/admin/notifications'
 import type { AdminNotification } from '@/features/admin/types'
 import { formatDateTime, formatRelative } from '@/lib/format'
 
@@ -16,8 +16,8 @@ export function NotificationDetail({
   onToggleRead: () => void
   toggling: boolean
 }) {
-  const kind = NOTIFICATION_KIND[notification.kind]
-  const paragraphs = notification.body.split(/\n\s*\n/)
+  const kind = notificationKind(notification.type)
+  const text = notificationText(notification)
 
   return (
     // Hiện nhẹ khi chọn thông báo khác, để thấy nội dung đã đổi
@@ -30,7 +30,7 @@ export function NotificationDetail({
       className="rounded-3xl border p-6 sm:p-8"
     >
       <div className="flex items-center gap-3">
-        <NotificationIcon kind={notification.kind} className="size-11" />
+        <NotificationIcon type={notification.type} className="size-11" />
         <p className="text-[13px] text-muted-foreground">
           <span className="block font-medium text-foreground">{kind.label}</span>
           Nhận{' '}
@@ -41,17 +41,17 @@ export function NotificationDetail({
       </div>
 
       <h2 id="notification-title" className="mt-6 text-2xl font-bold sm:text-[28px]">
-        {notification.title}
+        {text.title}
       </h2>
       <div className="mt-3 max-w-xl space-y-3 text-[15px] leading-relaxed">
-        {paragraphs.map((paragraph, i) => (
+        {text.paragraphs.map((paragraph, i) => (
           <p key={i}>{paragraph}</p>
         ))}
       </div>
 
-      {notification.facts.length > 0 && (
+      {text.facts.length > 0 && (
         <dl className="mt-6 divide-y border-y">
-          {notification.facts.map((fact) => (
+          {text.facts.map((fact) => (
             <div
               key={fact.label}
               className="grid gap-0.5 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4"

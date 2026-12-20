@@ -1,20 +1,20 @@
-import { NOTIFICATION_KIND } from '@/features/admin/notifications'
-import type { AdminNotificationKind } from '@/features/admin/types'
+import { notificationKind } from '@/features/admin/notifications'
 import { cn } from '@/lib/utils'
 
 /**
- * Icon tròn theo loại thông báo; chưa đọc thì có chấm ớt ở góc. Cỡ vòng tròn truyền qua `className` (vd `size-10`).
+ * Icon tròn theo loại thông báo (loại lạ: icon chung); chưa đọc thì có chấm ớt ở góc. Cỡ vòng tròn truyền qua `className` (vd `size-10`).
  */
 export function NotificationIcon({
-  kind,
+  type,
   unread,
   className,
 }: {
-  kind: AdminNotificationKind
+  /** `type` của thông báo, vd `RESTAURANT_SUBMITTED` */
+  type: string
   unread?: boolean
   className?: string
 }) {
-  const Icon = NOTIFICATION_KIND[kind].icon
+  const Icon = notificationKind(type).icon
   return (
     <span
       className={cn(

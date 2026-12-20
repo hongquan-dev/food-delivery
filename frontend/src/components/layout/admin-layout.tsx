@@ -21,7 +21,7 @@ import { useLogout } from '@/features/auth/hooks/use-auth'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import { NotificationBell } from '@/features/admin/components/notification-bell'
 import { useAdminOverview } from '@/features/admin/hooks/use-admin'
-import { useNotificationAlerts } from '@/features/admin/hooks/use-notification-alerts'
+import { useNotificationSocket } from '@/features/admin/hooks/use-notification-socket'
 import type { AdminOverview } from '@/features/admin/types'
 import { paths } from '@/routes/paths'
 import { cn } from '@/lib/utils'
@@ -54,11 +54,12 @@ type Tone = 'dark' | 'light'
 
 /**
  * Khung trang quản trị: menu bên trái nền cà tím từ `lg`, dưới `lg` là thanh trên có nút mở menu dạng ngăn kéo.
- * Chuông thông báo ở đầu menu trái và trên thanh trên di động.
+ * Chuông thông báo ở đầu menu trái và trên thanh trên di động. Thông báo mới tới qua `useNotificationSocket`, mở
+ * trong lúc khung này còn hiện.
  */
 export function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
-  useNotificationAlerts()
+  useNotificationSocket()
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">

@@ -22,8 +22,9 @@ không cần backend.
 Trạng thái hiện tại:
 
 - Chạy với backend thật: đăng nhập, đăng ký, đăng xuất, làm mới phiên (auth-service); kênh nhà hàng tạo, xem quán và
-  gửi duyệt lại quán bị từ chối; admin duyệt / từ chối / tạm ẩn / mở lại quán (restaurant-service).
-- Các trang quản trị khác (tài khoản, tài xế, đơn, khuyến mãi, thông báo) và các số liệu ở tổng quan trừ số quán chờ duyệt chỉ có
+  gửi duyệt lại quán bị từ chối; admin duyệt / từ chối / tạm ẩn / mở lại quán (restaurant-service); thông báo của
+  admin khi quán gửi duyệt, nhận tức thì qua WebSocket (notification-service).
+- Các trang quản trị khác (tài khoản, tài xế, đơn, khuyến mãi) và các số liệu ở tổng quan trừ số quán chờ duyệt chỉ có
   giao diện: dữ liệu giả trong bộ nhớ (F5 là về ban đầu) vì backend chưa có API.
 - Trang chủ `/` tạm thời là **trang kiểm tra phiên** (`session-test`) cho người đã đăng nhập: làm mới phiên, nhật ký
   request, đăng xuất.
@@ -143,21 +144,22 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `components/resubmit-restaurant-form.tsx` | Quán bị từ chối: form điền sẵn, nút "Gửi duyệt lại" chỉ bấm được khi đã sửa |
 | `components/merchant-header.tsx` | Đầu trang kênh nhà hàng |
 
-### features/admin (trang quản trị; duyệt quán gọi backend, phần còn lại dữ liệu giả)
+### features/admin (trang quản trị; duyệt quán và thông báo gọi backend, phần còn lại dữ liệu giả)
 
 | File | Vai trò |
 |---|---|
-| `api/admin.api.ts` | Bản HTTP: danh sách và duyệt quán gọi fd-restaurant-service, số quán chờ duyệt ở tổng quan đếm từ backend, các hàm khác lấy từ `adminMock`; mock khi `env.useMock` |
-| `hooks/use-admin.ts` | Query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi, thông báo (hỏi lại mỗi 20 giây, đánh dấu đọc cập nhật cache trước); `adminErrorMessage` theo mã lỗi |
-| `hooks/use-notification-alerts.ts` | Toast khi có thông báo mới và làm mới số liệu admin; gọi một lần trong `AdminLayout` |
-| `types.ts` | `AdminRestaurant` khớp `RestaurantDto` của backend (chưa có tên chủ quán); hình dạng dự kiến: `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminNotification`, `AdminOverview` |
+| `api/admin.api.ts` | Bản HTTP: danh sách và duyệt quán gọi fd-restaurant-service, thông báo (trang theo cursor, số chưa đọc, chi tiết, đọc / chưa đọc / đọc hết) gọi fd-notification-service, số quán chờ duyệt ở tổng quan đếm từ backend, các hàm khác lấy từ `adminMock`; mock khi `env.useMock` |
+| `hooks/use-admin.ts` | `adminKeys`, query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi; `adminErrorMessage` theo mã lỗi |
+| `hooks/use-notifications.ts` | Thông báo: danh sách `useInfiniteQuery` (20 cái, "Xem thêm", lọc chưa đọc ở backend), số chưa đọc, chi tiết theo ID, đọc / chưa đọc / đọc hết cập nhật cache trước; chèn thông báo mới tới vào cache; chỉ hỏi lại định kỳ ở chế độ mock |
+| `hooks/use-notification-socket.ts` | `useNotificationSocket`, gọi một lần trong `AdminLayout`: WebSocket `/api/notification/ws` (mở / nối lại thì tải lại qua REST, tin mới -> cache + toast "Xem" + làm mới số quán chờ duyệt, nối lại theo close code); chế độ mock thì báo thông báo mới thấy khi hỏi lại |
+| `types.ts` | `AdminRestaurant` khớp `RestaurantDto`, `AdminNotification` / `NotificationPage` khớp DTO của notification-service (`data` theo loại: `NotificationDataByType`); hình dạng dự kiến: `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminOverview` |
 | `status.ts` | Nhãn + màu badge của từng trạng thái quán, hồ sơ tài xế, đơn |
-| `notifications.ts` | Nhãn, icon, trang xử lý của từng loại thông báo; đường dẫn chi tiết, đếm chưa đọc, nhóm theo ngày |
+| `notifications.ts` | Nhãn, icon, trang xử lý của từng loại thông báo; tiêu đề, tóm tắt, nội dung, bảng thông tin dựng từ `type` + `data` (loại lạ có câu mặc định); đường dẫn chi tiết, nhóm theo ngày |
 | `components/admin-ui.tsx` | `AdminPageHeader`, `FilterChips`, `TableSkeleton`, `LoadError`, `CellStack` |
 | `components/status-badges.tsx` | `StatusBadge` |
 | `components/reason-sheet.tsx` | Ngăn kéo nhập lý do (bắt buộc) cho từ chối / tạm ẩn |
 | `components/restaurant-review-table.tsx`, `driver-review-table.tsx` | Bảng duyệt quán, hồ sơ tài xế kèm thao tác hợp lệ theo trạng thái |
-| `components/notification-bell.tsx` | Chuông ở khung admin: số chưa đọc, 5 thông báo mới nhất, đánh dấu đã đọc hết |
+| `components/notification-bell.tsx` | Chuông ở khung admin: số chưa đọc từ API, 5 thông báo mới nhất, đánh dấu đã đọc hết |
 | `components/notification-detail.tsx`, `notification-icon.tsx` | Nội dung đầy đủ của một thông báo; icon tròn theo loại kèm chấm chưa đọc |
 
 ### features/session-test (trang kiểm tra phiên)
@@ -195,8 +197,8 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `pages/not-found-page.tsx` | Mọi đường dẫn khác, trong `MainLayout` |
 | `mocks/handlers/auth.mock.ts`, `restaurant.mock.ts` | Bản giả của `auth.api`, `restaurant.api`, cùng chữ ký; lưu tạm trong localStorage, kiểm tra role như backend |
 | `mocks/handlers/catalog.mock.ts` | Bản giả của `catalog.api` |
-| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán giống `RestaurantReviewService` (sai -> 409 `INVALID_STATUS_TRANSITION`, thiếu lý do -> 400 `INVALID_REVIEW_NOTE`); thông báo mới tới khoảng 30 giây sau lần tải đầu |
-| `mocks/data/admin.ts` | Quán, tài khoản, hồ sơ tài xế, đơn, mã khuyến mãi, thông báo cho trang admin; mốc thời gian tính lùi từ lúc tải |
+| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán giống `RestaurantReviewService` (sai -> 409 `INVALID_STATUS_TRANSITION`, thiếu lý do -> 400 `INVALID_REVIEW_NOTE`); thông báo theo trang và cursor như notification-service, thông báo mới tới khoảng 30 giây sau lần tải đầu |
+| `mocks/data/admin.ts` | Quán, tài khoản, hồ sơ tài xế, đơn, mã khuyến mãi, thông báo (hai loại của backend, hơn 20 cái) cho trang admin; mốc thời gian tính lùi từ lúc tải |
 | `mocks/data/users.ts` | Tài khoản thử (`DEMO_ACCOUNT`, `seedAccounts`) |
 | `mocks/data/restaurants.ts`, `dishes.ts`, `categories.ts`, `promotions.ts`, `images.ts` | Quán, món, danh mục, voucher, ảnh Unsplash cho dữ liệu giả |
 | `mocks/utils.ts` | `mockLatency`, `ok()` dựng `ApiResponse`, `unsplash()` |
@@ -244,7 +246,23 @@ component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios
 
 `env.useMock` (`VITE_USE_MOCK=true` trong `.env.local`) được đọc **khi nạp module**: mỗi `*.api.ts` export bản mock
 thay cho bản HTTP, hook và component không biết khác biệt. Đổi biến cần khởi động lại `npm run dev`.
-Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho phần quán; tài khoản, tài xế, đơn, khuyến mãi, thông báo vẫn là mock.
+Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho phần quán và thông báo; tài khoản, tài xế, đơn, khuyến mãi
+vẫn là mock. Ở chế độ mock không mở WebSocket: thông báo hỏi lại mỗi 20 giây.
+
+### Thông báo của admin (WebSocket)
+
+```
+AdminLayout -> useNotificationSocket -> ws(s)://<host>/api/notification/ws (cookie access_token gửi kèm)
+   -> Vite / nginx (bỏ /api) -> gateway (JwtAuth) -> notification-service
+   mở / nối lại        -> tải lại danh sách và số chưa đọc qua REST
+   NOTIFICATION_CREATED -> chèn vào trang đầu của cache, số chưa đọc +1, toast "Xem", làm mới số quán chờ duyệt
+   READ_STATE_CHANGED   -> tải lại danh sách và số chưa đọc (tab khác của cùng admin vừa đổi trạng thái đọc)
+   đóng 4001 -> nối lại ngay; chưa từng mở -> authApi.me() (axios refresh) rồi nối lại sau 1s, 2s... tối đa 30s;
+   1008 -> nối lại khi tab được xem lại; khác -> nối lại sau 1s, tăng dần nếu cứ đóng ngay sau khi mở
+```
+
+Mọi thao tác (đọc, chưa đọc, đọc hết) đi REST; socket chỉ để biết sớm. Rời trang admin hoặc đăng xuất thì socket
+đóng theo `AdminLayout`.
 
 ---
 
@@ -272,7 +290,7 @@ Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho ph�
 - **`ApiResponse<T>`** (`types/api.ts`) khớp `ApiResponse` của common-dto-lib (`success`, `status`, `code`,
   `message`, `data`, `errors[]`, `meta`). Backend đổi format thì sửa ở đây và `ApiError.from`.
 - **Mã lỗi** UI rẽ nhánh theo: `REFRESH_CONFLICT` (`lib/http.ts`), `RESTAURANT_NOT_FOUND`, `RESTAURANT_ALREADY_EXISTS`,
-  `INVALID_STATUS_TRANSITION` (merchant, admin), `INVALID_REVIEW_NOTE` (admin), `INVALID_CREDENTIALS`,
+  `INVALID_STATUS_TRANSITION` (merchant, admin), `INVALID_REVIEW_NOTE`, `NOTIFICATION_NOT_FOUND` (admin), `INVALID_CREDENTIALS`,
   `ACCOUNT_DISABLED` (form đăng nhập). Backend đổi tên mã thì phải sửa frontend cùng lúc.
 - **`UserRole`** (`features/auth/types.ts`) khớp enum `UserRole` của common-dto-lib; thêm role ở backend thì thêm ở
   đây và quyết định trang chủ trong `role-home.ts`.
@@ -281,6 +299,13 @@ Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho ph�
   Đổi tên/path cookie ở `AuthCookies` của backend thì sửa `vite.config.ts` và `nginx.conf`.
 - **`*.api.ts`**: bản HTTP và bản mock cùng chữ ký (`typeof xxxHttp`); thay bằng code Orval thì giữ nguyên chữ ký để
   hook và component không đổi.
+- **Thông báo của admin**: `AdminNotification` và `data` theo từng `type` (`features/admin/types.ts`) khớp
+  `NotificationDto` / `RestaurantNotificationData` của notification-service; backend chỉ thêm field mới vào `data`.
+  Loại mới ở backend thì thêm vào `NotificationDataByType` và `notifications.ts` (trước đó hiện câu mặc định).
+- **WebSocket `/api/notification/ws`**: tin JSON `{"type":"NOTIFICATION_CREATED","notification":{...}}` (cùng dạng
+  với REST) và `{"type":"READ_STATE_CHANGED"}`, loại lạ bị bỏ qua; close code `4001` (hết thời gian sống, nối lại
+  ngay) và `1008` (user mở quá nhiều kết nối) trong `use-notification-socket.ts`. Backend đổi tên tin hay close code
+  thì sửa cùng lúc.
 - **Schema Zod** (`features/*/schemas.ts`) cùng quy tắc với validator của backend (`AuthValidator`,
   `RestaurantValidator`); sửa một bên thì sửa bên kia.
 

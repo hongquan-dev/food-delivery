@@ -3,9 +3,12 @@ import { http } from '@/lib/http'
 import { adminMock } from '@/mocks/handlers/admin.mock'
 import type { ApiResponse } from '@/types/api'
 import type {
+  AdminNotification,
   AdminOverview,
   AdminRestaurant,
   AdminRestaurantStatus,
+  NotificationListParams,
+  NotificationPage,
   RestaurantReviewAction,
 } from '@/features/admin/types'
 
@@ -40,12 +43,52 @@ const restaurantReviewHttp = {
 }
 
 /**
- * API quản trị khi chạy với backend thật: phần quán gọi backend, các phần khác (tài khoản, tài xế, đơn, khuyến mãi,
- * thông báo) vẫn là mock vì backend chưa có API. Số quán chờ duyệt ở tổng quan đếm từ backend; các số khác vẫn giả.
+ * Thông báo của admin gọi fd-notification-service qua gateway (`<roles>ADMIN</roles>`). Thông báo không thuộc người
+ * gọi -> 404 `NOTIFICATION_NOT_FOUND`. Đổi trạng thái đọc thì các tab khác của cùng admin nhận `READ_STATE_CHANGED`
+ * qua WebSocket (`use-notification-socket.ts`).
+ */
+const notificationHttp = {
+  /** Một trang, mới nhất trước; trang sau gửi `before = nextCursor`. Sai tham số -> 400 `INVALID_QUERY_PARAMETERS`. */
+  listNotifications: ({ before, unreadOnly, size }: NotificationListParams = {}) =>
+    http
+      .get<ApiResponse<NotificationPage>>('/notification/notifications', {
+        params: { before, unreadOnly: unreadOnly || undefined, size },
+      })
+      .then((r) => r.data.data),
+
+  getUnreadCount: () =>
+    http
+      .get<ApiResponse<{ count: number }>>('/notification/notifications/unread-count')
+      .then((r) => r.data.data.count),
+
+  /** Không đánh dấu đã đọc, dùng khi mở chi tiết của thông báo chưa có trong các trang đã tải. */
+  getNotification: (id: number) =>
+    http
+      .get<ApiResponse<AdminNotification>>(`/notification/notifications/${id}`)
+      .then((r) => r.data.data),
+
+  setNotificationRead: (id: number, read: boolean) =>
+    http
+      .post<ApiResponse<AdminNotification>>(
+        `/notification/notifications/${id}/${read ? 'read' : 'unread'}`,
+      )
+      .then((r) => r.data.data),
+
+  /** Trả số chưa đọc sau đó. */
+  markAllNotificationsRead: () =>
+    http
+      .post<ApiResponse<{ count: number }>>('/notification/notifications/read-all')
+      .then((r) => r.data.data.count),
+}
+
+/**
+ * API quản trị khi chạy với backend thật: phần quán và thông báo gọi backend, các phần khác (tài khoản, tài xế, đơn,
+ * khuyến mãi) vẫn là mock vì backend chưa có API. Số quán chờ duyệt ở tổng quan đếm từ backend; các số khác vẫn giả.
  */
 const adminHttp: typeof adminMock = {
   ...adminMock,
   ...restaurantReviewHttp,
+  ...notificationHttp,
   async getOverview(): Promise<AdminOverview> {
     const [overview, pending] = await Promise.all([
       adminMock.getOverview(),
