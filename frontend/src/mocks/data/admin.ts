@@ -1,10 +1,12 @@
 import type {
+  AdminNotification,
   AdminOrder,
   AdminPromotion,
   AdminRestaurant,
   AdminUser,
   DriverProfile,
 } from '@/features/admin/types'
+import { formatCurrency, formatPhone } from '@/lib/format'
 
 /*
  * Dữ liệu giả cho trang quản trị. Mốc thời gian tính lùi từ lúc tải trang để "chờ 2 ngày", "5 phút trước" luôn có nghĩa.
@@ -273,3 +275,202 @@ export const seedAdminPromotions: AdminPromotion[] = [
     endsAt: ahead(9),
   },
 ]
+
+const REVIEW_HINT =
+  'Kiểm tra tên, địa chỉ và số điện thoại. Thông tin chưa đúng thì từ chối kèm lý do để chủ quán sửa rồi gửi lại.'
+
+/** Thông báo của admin, mới nhất trước. Tên quán, tài xế, đơn, mã khớp với dữ liệu giả ở trên. */
+export const seedAdminNotifications: AdminNotification[] = [
+  {
+    id: 912,
+    kind: 'RESTAURANT_SUBMITTED',
+    title: 'Trà sữa Mây gửi duyệt quán',
+    summary: 'Quán mới ở Cầu Giấy, Hà Nội đang chờ bạn duyệt.',
+    body: `Chủ quán vừa gửi thông tin để mở bán. Quán chưa nhận được đơn nào cho tới khi bạn duyệt.\n\n${REVIEW_HINT}`,
+    facts: [
+      { label: 'Tên quán', value: 'Trà sữa Mây' },
+      { label: 'Địa chỉ', value: '102 Cầu Giấy, Cầu Giấy, Hà Nội' },
+      { label: 'Số điện thoại', value: formatPhone('+84977889900') },
+      { label: 'Mô tả', value: 'Trà sữa nướng, topping nấu trong ngày.' },
+    ],
+    createdAt: ago(0.6),
+    readAt: null,
+  },
+  {
+    id: 911,
+    kind: 'ORDER_REPORTED',
+    title: 'Khách báo đơn AG12180309 thiếu món',
+    summary: 'Khách nhận thiếu 1 bánh mì thịt nướng, quán chưa phản hồi.',
+    body:
+      'Khách báo nhận thiếu 1 bánh mì thịt nướng và gửi kèm ảnh túi hàng. Quán chưa phản hồi khiếu nại sau 40 phút.\n\n' +
+      'Liên hệ quán để xác nhận. Nếu quán làm thiếu, hoàn tiền phần món thiếu cho khách.',
+    facts: [
+      { label: 'Mã đơn', value: 'AG12180309' },
+      { label: 'Khách hàng', value: 'demo' },
+      { label: 'Quán', value: 'Bánh mì Phượng Hội An' },
+      { label: 'Tài xế', value: 'Trần Văn Bình' },
+      { label: 'Giá trị đơn', value: `${formatCurrency(152_000)}, 4 món` },
+    ],
+    createdAt: ago(1.5),
+    readAt: null,
+  },
+  {
+    id: 910,
+    kind: 'DRIVER_SUBMITTED',
+    title: 'Lê Văn Phúc gửi hồ sơ tài xế',
+    summary: 'Hồ sơ mới ở Quận 3, TP. Hồ Chí Minh đang chờ bạn duyệt.',
+    body:
+      'Tài xế vừa gửi hồ sơ để nhận đơn. Tài xế chưa nhận được đơn nào cho tới khi bạn duyệt.\n\n' +
+      'Đối chiếu biển số với ảnh đăng ký xe. Ảnh mờ hay thông tin không khớp thì từ chối kèm lý do.',
+    facts: [
+      { label: 'Họ tên', value: 'Lê Văn Phúc' },
+      { label: 'Số điện thoại', value: formatPhone('+84971234002') },
+      { label: 'Xe', value: 'Yamaha Sirius, 59X2-123.45' },
+      { label: 'Khu vực', value: 'Quận 3, TP. Hồ Chí Minh' },
+    ],
+    createdAt: ago(3),
+    readAt: null,
+  },
+  {
+    id: 909,
+    kind: 'PROMOTION_LIMIT',
+    title: 'Mã FREESHIP còn 80 lượt dùng',
+    summary: 'Đã dùng 3.920 trên 4.000 lượt, mã còn hạn 4 ngày.',
+    body:
+      'Với tốc độ dùng hiện tại, mã sẽ hết lượt trong khoảng 6 giờ tới. Khách nhập mã sau khi hết lượt sẽ thấy báo mã không còn hiệu lực.\n\n' +
+      'Tăng giới hạn lượt dùng nếu muốn chạy tiếp tới hết hạn, hoặc để mã tự dừng.',
+    facts: [
+      { label: 'Mã', value: 'FREESHIP' },
+      { label: 'Ưu đãi', value: 'Miễn phí giao cho đơn từ 100k' },
+      { label: 'Đã dùng', value: '3.920 / 4.000 lượt' },
+    ],
+    createdAt: ago(4),
+    readAt: null,
+  },
+  {
+    id: 908,
+    kind: 'RESTAURANT_SUBMITTED',
+    title: 'Bún chả Hương Liên 2 gửi duyệt quán',
+    summary: 'Quán mới ở Hai Bà Trưng, Hà Nội đang chờ bạn duyệt.',
+    body: `Chủ quán đã gửi thông tin để mở bán. Quán chưa có mô tả.\n\n${REVIEW_HINT}`,
+    facts: [
+      { label: 'Tên quán', value: 'Bún chả Hương Liên 2' },
+      { label: 'Địa chỉ', value: '24 Lê Văn Hưu, Hai Bà Trưng, Hà Nội' },
+      { label: 'Số điện thoại', value: formatPhone('+84983445566') },
+    ],
+    createdAt: ago(5),
+    readAt: ago(4.5),
+  },
+  {
+    id: 907,
+    kind: 'SYSTEM',
+    title: 'Cổng thanh toán bảo trì lúc 23:00–23:30',
+    summary: 'Khách không trả trước được trong thời gian bảo trì, vẫn đặt được đơn trả tiền mặt.',
+    body:
+      'Đối tác cổng thanh toán bảo trì từ 23:00 tới 23:30 tối nay. Trong thời gian này, khách chỉ chọn được trả tiền mặt khi nhận hàng.\n\n' +
+      'Bạn không cần làm gì. Đơn đã trả trước không bị ảnh hưởng.',
+    facts: [],
+    createdAt: ago(8),
+    readAt: ago(7),
+  },
+  {
+    id: 906,
+    kind: 'RESTAURANT_SUBMITTED',
+    title: 'Cơm tấm Út Lan gửi duyệt quán',
+    summary: 'Quán mới ở Quận 1, TP. Hồ Chí Minh đang chờ bạn duyệt.',
+    body: `Chủ quán đã gửi thông tin để mở bán.\n\n${REVIEW_HINT}`,
+    facts: [
+      { label: 'Tên quán', value: 'Cơm tấm Út Lan' },
+      { label: 'Địa chỉ', value: '18 Nguyễn Trãi, Quận 1, TP. Hồ Chí Minh' },
+      { label: 'Số điện thoại', value: formatPhone('+84938221100') },
+      { label: 'Mô tả', value: 'Sườn nướng than, bì chả, mở từ 6 giờ sáng.' },
+    ],
+    createdAt: ago(26),
+    readAt: ago(20),
+  },
+  {
+    id: 905,
+    kind: 'DRIVER_SUBMITTED',
+    title: 'Trần Thị Mai gửi hồ sơ tài xế',
+    summary: 'Hồ sơ mới ở Cầu Giấy, Hà Nội đang chờ bạn duyệt.',
+    body:
+      'Tài xế đã gửi hồ sơ để nhận đơn.\n\n' +
+      'Đối chiếu biển số với ảnh đăng ký xe. Ảnh mờ hay thông tin không khớp thì từ chối kèm lý do.',
+    facts: [
+      { label: 'Họ tên', value: 'Trần Thị Mai' },
+      { label: 'Số điện thoại', value: formatPhone('+84971234001') },
+      { label: 'Xe', value: 'Honda Vision, 29H1-456.78' },
+      { label: 'Khu vực', value: 'Cầu Giấy, Hà Nội' },
+    ],
+    createdAt: ago(30),
+    readAt: ago(29),
+  },
+  {
+    id: 904,
+    kind: 'RESTAURANT_SUBMITTED',
+    title: 'Bánh cuốn Bà Hoành gửi duyệt quán',
+    summary: 'Quán mới ở Hai Bà Trưng, Hà Nội đang chờ bạn duyệt.',
+    body: `Chủ quán đã gửi thông tin để mở bán.\n\n${REVIEW_HINT}`,
+    facts: [
+      { label: 'Tên quán', value: 'Bánh cuốn Bà Hoành' },
+      { label: 'Địa chỉ', value: '66 Tô Hiến Thành, Hai Bà Trưng, Hà Nội' },
+      { label: 'Số điện thoại', value: formatPhone('+84904112233') },
+      { label: 'Mô tả', value: 'Bánh cuốn tráng tay, chả quế, nước chấm pha theo kiểu cũ.' },
+    ],
+    createdAt: ago(52),
+    readAt: ago(50),
+  },
+  {
+    id: 903,
+    kind: 'ORDER_REPORTED',
+    title: 'Ốc đảo Cô Ba bị báo hết món 3 lần trong tuần',
+    summary: 'Ba đơn bị huỷ vì quán báo hết món sau khi khách đã đặt.',
+    body:
+      'Trong 7 ngày qua, quán huỷ 3 đơn với lý do hết món. Thực đơn trên ứng dụng chưa được cập nhật.\n\n' +
+      'Nhắc quán ẩn món đã hết. Nếu tiếp tục, cân nhắc tạm ẩn quán tới khi thực đơn đúng.',
+    facts: [
+      { label: 'Quán', value: 'Ốc đảo Cô Ba' },
+      { label: 'Địa chỉ', value: '212 Xóm Chiếu, Quận 4, TP. Hồ Chí Minh' },
+      { label: 'Đơn bị huỷ', value: '3 đơn trong 7 ngày' },
+    ],
+    createdAt: ago(24 * 3 + 2),
+    readAt: ago(24 * 3),
+  },
+  {
+    id: 902,
+    kind: 'SYSTEM',
+    title: 'Tổng kết tuần trước',
+    summary: '1.284 đơn đã giao, 6 quán mới gửi duyệt, 2 tài xế mới.',
+    body: 'Số liệu tính tới hết Chủ nhật. Đơn huỷ không tính vào tiền hàng.',
+    facts: [
+      { label: 'Đơn đã giao', value: '1.284 đơn' },
+      { label: 'Tiền hàng', value: formatCurrency(138_460_000) },
+      { label: 'Quán mới gửi duyệt', value: '6 quán' },
+      { label: 'Tài xế mới', value: '2 người' },
+    ],
+    createdAt: ago(24 * 5),
+    readAt: ago(24 * 5 - 3),
+  },
+]
+
+/** Thông báo "mới tới" khi đang mở trang: quán bị từ chối (107) gửi duyệt lại. */
+export const incomingAdminNotification = (): AdminNotification => ({
+  id: 913,
+  kind: 'RESTAURANT_RESUBMITTED',
+  title: 'Lẩu dê 88 gửi duyệt lại quán',
+  summary: 'Quán đã sửa thông tin sau lần bị từ chối.',
+  body:
+    'Chủ quán đã sửa thông tin và gửi duyệt lại. Xem lý do từ chối lần trước để kiểm tra quán đã sửa đúng chưa.\n\n' +
+    REVIEW_HINT,
+  facts: [
+    { label: 'Tên quán', value: 'Lẩu dê 88' },
+    { label: 'Địa chỉ', value: '88 Trần Khát Chân, Hai Bà Trưng, Hà Nội' },
+    { label: 'Số điện thoại', value: formatPhone('+84966554433') },
+    {
+      label: 'Lý do từ chối lần trước',
+      value: 'Địa chỉ không khớp giấy phép kinh doanh. Cập nhật địa chỉ rồi gửi lại.',
+    },
+  ],
+  createdAt: new Date().toISOString(),
+  readAt: null,
+})

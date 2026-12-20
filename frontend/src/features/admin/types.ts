@@ -74,6 +74,31 @@ export interface AdminPromotion {
   endsAt: string
 }
 
+/** Loại thông báo gửi tới admin; quyết định icon, nhãn và trang xử lý (`notifications.ts`). */
+export type AdminNotificationKind =
+  | 'RESTAURANT_SUBMITTED'
+  | 'RESTAURANT_RESUBMITTED'
+  | 'DRIVER_SUBMITTED'
+  | 'ORDER_REPORTED'
+  | 'PROMOTION_LIMIT'
+  | 'SYSTEM'
+
+/** Hình dạng dự kiến của một thông báo, chưa có API ở backend. */
+export interface AdminNotification {
+  id: number
+  kind: AdminNotificationKind
+  title: string
+  /** Một câu cho danh sách */
+  summary: string
+  /** Nội dung đầy đủ cho trang chi tiết, các đoạn cách nhau bằng một dòng trống */
+  body: string
+  /** Thông tin của quán / hồ sơ / đơn liên quan, đã định dạng sẵn để hiển thị */
+  facts: { label: string; value: string }[]
+  createdAt: string
+  /** `null` khi chưa đọc */
+  readAt: string | null
+}
+
 export interface AdminOverview {
   pendingRestaurants: number
   pendingDrivers: number

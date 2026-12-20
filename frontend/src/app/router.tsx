@@ -71,6 +71,11 @@ export const router = createBrowserRouter([
                 path: paths.adminPromotions,
                 lazy: page(() => import('@/pages/admin/admin-promotions-page')),
               },
+              {
+                // Một route cho cả danh sách và chi tiết để trang không dựng lại khi chọn thông báo khác
+                path: `${paths.adminNotifications}/:id?`,
+                lazy: page(() => import('@/pages/admin/admin-notifications-page')),
+              },
             ],
           },
         ],

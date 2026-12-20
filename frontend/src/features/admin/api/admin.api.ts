@@ -40,8 +40,8 @@ const restaurantReviewHttp = {
 }
 
 /**
- * API quản trị khi chạy với backend thật: phần quán gọi backend, các phần khác (tài khoản, tài xế, đơn, khuyến mãi)
- * vẫn là mock vì backend chưa có API. Số quán chờ duyệt ở tổng quan đếm từ backend; các số khác vẫn giả.
+ * API quản trị khi chạy với backend thật: phần quán gọi backend, các phần khác (tài khoản, tài xế, đơn, khuyến mãi,
+ * thông báo) vẫn là mock vì backend chưa có API. Số quán chờ duyệt ở tổng quan đếm từ backend; các số khác vẫn giả.
  */
 const adminHttp: typeof adminMock = {
   ...adminMock,

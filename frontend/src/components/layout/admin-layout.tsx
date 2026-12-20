@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import {
+  Bell,
   Bike,
   LayoutDashboard,
   LoaderCircle,
@@ -18,7 +19,9 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useLogout } from '@/features/auth/hooks/use-auth'
 import { useAuthStore } from '@/features/auth/store/auth.store'
+import { NotificationBell } from '@/features/admin/components/notification-bell'
 import { useAdminOverview } from '@/features/admin/hooks/use-admin'
+import { useNotificationAlerts } from '@/features/admin/hooks/use-notification-alerts'
 import type { AdminOverview } from '@/features/admin/types'
 import { paths } from '@/routes/paths'
 import { cn } from '@/lib/utils'
@@ -43,22 +46,29 @@ const NAV: NavItem[] = [
   { to: paths.adminUsers, label: 'Tài khoản', icon: Users },
   { to: paths.adminOrders, label: 'Đơn hàng', icon: ReceiptText },
   { to: paths.adminPromotions, label: 'Khuyến mãi', icon: TicketPercent },
+  // Số chưa đọc nằm trên chuông, không lặp lại ở đây
+  { to: paths.adminNotifications, label: 'Thông báo', icon: Bell },
 ]
 
 type Tone = 'dark' | 'light'
 
 /**
  * Khung trang quản trị: menu bên trái nền cà tím từ `lg`, dưới `lg` là thanh trên có nút mở menu dạng ngăn kéo.
+ * Chuông thông báo ở đầu menu trái và trên thanh trên di động.
  */
 export function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  useNotificationAlerts()
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col bg-aubergine px-4 py-6 text-white lg:flex">
-        <div className="px-2">
-          <Logo tone="light" />
-          <p className="mt-3 text-sm font-semibold text-white/60">Trang quản trị</p>
+        <div className="flex items-start justify-between gap-2 pl-2">
+          <div>
+            <Logo tone="light" />
+            <p className="mt-3 text-sm font-semibold text-white/60">Trang quản trị</p>
+          </div>
+          <NotificationBell tone="dark" align="start" />
         </div>
         <AdminNav tone="dark" className="mt-8" />
         <AccountBox tone="dark" className="mt-auto" />
@@ -71,10 +81,13 @@ export function AdminLayout() {
             Quản trị
           </span>
         </div>
-        <Button variant="outline" size="icon" onClick={() => setMenuOpen(true)}>
-          <Menu aria-hidden />
-          <span className="sr-only">Mở menu</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <NotificationBell tone="light" />
+          <Button variant="outline" size="icon" onClick={() => setMenuOpen(true)}>
+            <Menu aria-hidden />
+            <span className="sr-only">Mở menu</span>
+          </Button>
+        </div>
       </div>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="gap-0 px-4 py-6">
@@ -114,7 +127,8 @@ function AdminNav({
             <li key={item.to}>
               <NavLink
                 to={item.to}
-                end
+                // Tổng quan chỉ sáng đúng ở /admin; Thông báo sáng cả khi đang xem chi tiết /admin/notifications/:id
+                end={item.to === paths.admin}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(

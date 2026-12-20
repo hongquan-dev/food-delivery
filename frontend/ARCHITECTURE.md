@@ -23,7 +23,7 @@ Trạng thái hiện tại:
 
 - Chạy với backend thật: đăng nhập, đăng ký, đăng xuất, làm mới phiên (auth-service); kênh nhà hàng tạo, xem quán và
   gửi duyệt lại quán bị từ chối; admin duyệt / từ chối / tạm ẩn / mở lại quán (restaurant-service).
-- Các trang quản trị khác (tài khoản, tài xế, đơn, khuyến mãi) và các số liệu ở tổng quan trừ số quán chờ duyệt chỉ có
+- Các trang quản trị khác (tài khoản, tài xế, đơn, khuyến mãi, thông báo) và các số liệu ở tổng quan trừ số quán chờ duyệt chỉ có
   giao diện: dữ liệu giả trong bộ nhớ (F5 là về ban đầu) vì backend chưa có API.
 - Trang chủ `/` tạm thời là **trang kiểm tra phiên** (`session-test`) cho người đã đăng nhập: làm mới phiên, nhật ký
   request, đăng xuất.
@@ -72,7 +72,7 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `app/providers.tsx` | QueryClient, `MotionConfig` (tôn trọng giảm chuyển động), `Toaster`, devtools khi dev; gọi `startRequestLog()` và `useSessionBootstrap()` |
 | `app/router.tsx` | Cây route (`createBrowserRouter`), mỗi trang lazy một chunk; guard bọc từng nhóm route |
 | `app/route-error.tsx` | Trang lỗi khi render route hỏng; chi tiết lỗi chỉ hiện khi dev |
-| `routes/paths.ts` | Hằng số đường dẫn: `/`, `/login`, `/register`, `/merchant`, `/admin` và 5 trang con của admin |
+| `routes/paths.ts` | Hằng số đường dẫn: `/`, `/login`, `/register`, `/merchant`, `/admin` và 6 trang con của admin |
 | `routes/role-home.ts` | Trang đầu tiên của từng role (`RESTAURANT_OWNER` -> `/merchant`, `ADMIN` -> `/admin`, role khác -> `/`) |
 | `routes/guards.tsx` | `ProtectedRoute`, `RoleRoute`, `RoleHomeRedirect`, `GuestRoute` |
 | `config/env.ts` | Biến môi trường có kiểu (`apiBaseUrl`, `useMock`, `isDev`); chỉ đọc env qua đây |
@@ -111,7 +111,7 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `layout/site-footer.tsx` | Footer, thông tin liên hệ từ `siteConfig` |
 | `layout/address-picker.tsx` | Chọn địa chỉ giao (`location.store`) |
 | `layout/user-menu.tsx` | Nút đăng nhập hoặc menu tài khoản + đăng xuất |
-| `layout/admin-layout.tsx` | Khung trang admin: menu trái nền cà tím (từ `lg`), ngăn kéo menu trên di động, số việc chờ, đăng xuất |
+| `layout/admin-layout.tsx` | Khung trang admin: menu trái nền cà tím (từ `lg`), ngăn kéo menu trên di động, số việc chờ, chuông thông báo, đăng xuất |
 
 ### features/auth
 
@@ -148,13 +148,17 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | File | Vai trò |
 |---|---|
 | `api/admin.api.ts` | Bản HTTP: danh sách và duyệt quán gọi fd-restaurant-service, số quán chờ duyệt ở tổng quan đếm từ backend, các hàm khác lấy từ `adminMock`; mock khi `env.useMock` |
-| `hooks/use-admin.ts` | Query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi; `adminErrorMessage` theo mã lỗi |
-| `types.ts` | `AdminRestaurant` khớp `RestaurantDto` của backend (chưa có tên chủ quán); hình dạng dự kiến: `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminOverview` |
+| `hooks/use-admin.ts` | Query/mutation cho tổng quan, quán, tài khoản, tài xế, đơn, khuyến mãi, thông báo (hỏi lại mỗi 20 giây, đánh dấu đọc cập nhật cache trước); `adminErrorMessage` theo mã lỗi |
+| `hooks/use-notification-alerts.ts` | Toast khi có thông báo mới và làm mới số liệu admin; gọi một lần trong `AdminLayout` |
+| `types.ts` | `AdminRestaurant` khớp `RestaurantDto` của backend (chưa có tên chủ quán); hình dạng dự kiến: `DriverProfile`, `AdminOrder`, `AdminPromotion`, `AdminNotification`, `AdminOverview` |
 | `status.ts` | Nhãn + màu badge của từng trạng thái quán, hồ sơ tài xế, đơn |
+| `notifications.ts` | Nhãn, icon, trang xử lý của từng loại thông báo; đường dẫn chi tiết, đếm chưa đọc, nhóm theo ngày |
 | `components/admin-ui.tsx` | `AdminPageHeader`, `FilterChips`, `TableSkeleton`, `LoadError`, `CellStack` |
 | `components/status-badges.tsx` | `StatusBadge` |
 | `components/reason-sheet.tsx` | Ngăn kéo nhập lý do (bắt buộc) cho từ chối / tạm ẩn |
 | `components/restaurant-review-table.tsx`, `driver-review-table.tsx` | Bảng duyệt quán, hồ sơ tài xế kèm thao tác hợp lệ theo trạng thái |
+| `components/notification-bell.tsx` | Chuông ở khung admin: số chưa đọc, 5 thông báo mới nhất, đánh dấu đã đọc hết |
+| `components/notification-detail.tsx`, `notification-icon.tsx` | Nội dung đầy đủ của một thông báo; icon tròn theo loại kèm chấm chưa đọc |
 
 ### features/session-test (trang kiểm tra phiên)
 
@@ -186,12 +190,13 @@ Mỗi file một dòng. Frontend chưa có unit test; kiểm tra bằng typechec
 | `pages/admin/admin-overview-page.tsx` | `/admin`: hàng đợi quán chờ duyệt, số liệu hôm nay, đơn gần đây |
 | `pages/admin/admin-restaurants-page.tsx`, `admin-drivers-page.tsx` | `/admin/restaurants`, `/admin/drivers`: duyệt theo trạng thái |
 | `pages/admin/admin-users-page.tsx`, `admin-orders-page.tsx`, `admin-promotions-page.tsx` | `/admin/users` (khoá/mở), `/admin/orders` (chỉ xem), `/admin/promotions` (bật/tắt mã) |
+| `pages/admin/admin-notifications-page.tsx` | `/admin/notifications/:id?`: danh sách theo ngày + chi tiết (hai cột từ `lg`), mở là đã đọc |
 | `pages/auth/login-page.tsx`, `register-page.tsx` | `/login`, `/register` |
 | `pages/not-found-page.tsx` | Mọi đường dẫn khác, trong `MainLayout` |
 | `mocks/handlers/auth.mock.ts`, `restaurant.mock.ts` | Bản giả của `auth.api`, `restaurant.api`, cùng chữ ký; lưu tạm trong localStorage, kiểm tra role như backend |
 | `mocks/handlers/catalog.mock.ts` | Bản giả của `catalog.api` |
-| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán giống `RestaurantReviewService` (sai -> 409 `INVALID_STATUS_TRANSITION`, thiếu lý do -> 400 `INVALID_REVIEW_NOTE`) |
-| `mocks/data/admin.ts` | Quán, tài khoản, hồ sơ tài xế, đơn, mã khuyến mãi cho trang admin; mốc thời gian tính lùi từ lúc tải |
+| `mocks/handlers/admin.mock.ts` | API admin giả, giữ trong bộ nhớ; sơ đồ duyệt quán giống `RestaurantReviewService` (sai -> 409 `INVALID_STATUS_TRANSITION`, thiếu lý do -> 400 `INVALID_REVIEW_NOTE`); thông báo mới tới khoảng 30 giây sau lần tải đầu |
+| `mocks/data/admin.ts` | Quán, tài khoản, hồ sơ tài xế, đơn, mã khuyến mãi, thông báo cho trang admin; mốc thời gian tính lùi từ lúc tải |
 | `mocks/data/users.ts` | Tài khoản thử (`DEMO_ACCOUNT`, `seedAccounts`) |
 | `mocks/data/restaurants.ts`, `dishes.ts`, `categories.ts`, `promotions.ts`, `images.ts` | Quán, món, danh mục, voucher, ảnh Unsplash cho dữ liệu giả |
 | `mocks/utils.ts` | `mockLatency`, `ok()` dựng `ApiResponse`, `unsplash()` |
@@ -237,7 +242,7 @@ component -> hook (TanStack Query) -> features/x/api/x.api.ts -> lib/http (axios
 
 `env.useMock` (`VITE_USE_MOCK=true` trong `.env.local`) được đọc **khi nạp module**: mỗi `*.api.ts` export bản mock
 thay cho bản HTTP, hook và component không biết khác biệt. Đổi biến cần khởi động lại `npm run dev`.
-Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho phần quán; tài khoản, tài xế, đơn, khuyến mãi vẫn là mock.
+Riêng `admin.api.ts` ở chế độ backend thật chỉ gọi backend cho phần quán; tài khoản, tài xế, đơn, khuyến mãi, thông báo vẫn là mock.
 
 ---
 

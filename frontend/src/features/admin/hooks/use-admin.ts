@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { adminApi } from '@/features/admin/api/admin.api'
 import type {
+  AdminNotification,
   AdminRestaurantStatus,
   DriverReviewAction,
   RestaurantReviewAction,
@@ -17,6 +18,7 @@ export const adminKeys = {
   drivers: () => [...adminKeys.all, 'drivers'] as const,
   orders: () => [...adminKeys.all, 'orders'] as const,
   promotions: () => [...adminKeys.all, 'promotions'] as const,
+  notifications: () => [...adminKeys.all, 'notifications'] as const,
 }
 
 /** Câu báo lỗi cho thao tác quản trị: nói rõ chuyện gì xảy ra theo mã lỗi của backend. */
@@ -33,6 +35,8 @@ export function adminErrorMessage(error: unknown) {
       return 'Tài khoản này không có quyền quản trị.'
     case 'CANNOT_LOCK_ADMIN':
       return 'Không khoá được tài khoản quản trị viên.'
+    case 'NOTIFICATION_NOT_FOUND':
+      return 'Không còn tìm thấy thông báo này. Tải lại trang để xem dữ liệu mới.'
     case 'NETWORK_ERROR':
       return apiError.message
     default:
@@ -108,4 +112,64 @@ export const useSetPromotionActive = () =>
   useAdminMutation(
     (vars: { id: number; active: boolean }) => adminApi.setPromotionActive(vars.id, vars.active),
     (promotion) => `${promotion.active ? 'Đã bật' : 'Đã tắt'} mã ${promotion.code}`,
+  )
+
+// Hỏi lại định kỳ để thông báo mới tự hiện; khi backend có kênh đẩy (SSE, WebSocket) thì thay bằng kênh đó
+const NOTIFICATION_POLL_MS = 20_000
+
+/** Thông báo của admin, mới nhất trước. Trang chi tiết cũng lấy từ danh sách này. */
+export const useAdminNotifications = () =>
+  useQuery({
+    queryKey: adminKeys.notifications(),
+    queryFn: adminApi.listNotifications,
+    refetchInterval: NOTIFICATION_POLL_MS,
+  })
+
+/**
+ * Đổi trạng thái đọc ngay trong cache trước khi server trả lời để chấm "chưa đọc" và số trên chuông đổi tức thì;
+ * lỗi thì trả lại như cũ.
+ */
+function useOptimisticNotifications<TVars>(
+  mutationFn: (vars: TVars) => Promise<unknown>,
+  patch: (rows: AdminNotification[], vars: TVars) => AdminNotification[],
+  success?: string,
+) {
+  const queryClient = useQueryClient()
+  const key = adminKeys.notifications()
+  return useMutation({
+    mutationFn,
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<AdminNotification[]>(key)
+      if (previous) queryClient.setQueryData(key, patch(previous, vars))
+      return { previous }
+    },
+    onSuccess: () => {
+      if (success) toast.success(success)
+    },
+    onError: (error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+      toast.error(adminErrorMessage(error))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  })
+}
+
+export const useSetNotificationRead = () =>
+  useOptimisticNotifications(
+    (vars: { id: number; read: boolean }) => adminApi.setNotificationRead(vars.id, vars.read),
+    (rows, { id, read }) =>
+      rows.map((n) =>
+        n.id === id ? { ...n, readAt: read ? (n.readAt ?? new Date().toISOString()) : null } : n,
+      ),
+  )
+
+export const useMarkAllNotificationsRead = () =>
+  useOptimisticNotifications(
+    () => adminApi.markAllNotificationsRead(),
+    (rows) => {
+      const now = new Date().toISOString()
+      return rows.map((n) => (n.readAt ? n : { ...n, readAt: now }))
+    },
+    'Đã đánh dấu đã đọc hết thông báo',
   )

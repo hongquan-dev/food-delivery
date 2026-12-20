@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api-error'
 import type {
+  AdminNotification,
   AdminOrder,
   AdminOverview,
   AdminPromotion,
@@ -11,6 +12,8 @@ import type {
   RestaurantReviewAction,
 } from '@/features/admin/types'
 import {
+  incomingAdminNotification,
+  seedAdminNotifications,
   seedAdminOrders,
   seedAdminPromotions,
   seedAdminRestaurants,
@@ -30,6 +33,28 @@ const db = {
   drivers: structuredClone(seedDriverProfiles),
   orders: structuredClone(seedAdminOrders),
   promotions: structuredClone(seedAdminPromotions),
+  notifications: structuredClone(seedAdminNotifications),
+}
+
+// Giả lập thông báo tới trong lúc đang mở trang: khoảng 30 giây sau lần tải danh sách đầu tiên, quán "Lẩu dê 88"
+// (đang bị từ chối) gửi duyệt lại, quán chuyển về chờ duyệt như khi chủ quán gửi lại thật.
+const INCOMING_DELAY_MS = 30_000
+let incomingAt: number | null = null
+
+function deliverIncoming() {
+  if (incomingAt === null) {
+    incomingAt = Date.now() + INCOMING_DELAY_MS
+    return
+  }
+  if (Date.now() < incomingAt) return
+  incomingAt = Number.POSITIVE_INFINITY
+  db.notifications.unshift(incomingAdminNotification())
+  const restaurant = db.restaurants.find((r) => r.id === 107)
+  if (restaurant?.status === 'REJECTED') {
+    restaurant.status = 'PENDING'
+    restaurant.reviewNote = null
+    restaurant.submittedAt = new Date().toISOString()
+  }
 }
 
 /** Sơ đồ chuyển trạng thái quán, giống `RestaurantReviewService` của backend */
@@ -167,5 +192,28 @@ export const adminMock = {
     const promotion = find(db.promotions, id, 'PROMOTION_NOT_FOUND')
     promotion.active = active
     return structuredClone(promotion)
+  },
+
+  /** Mới nhất trước. */
+  async listNotifications(): Promise<AdminNotification[]> {
+    await mockLatency(200, 500)
+    deliverIncoming()
+    return structuredClone(
+      [...db.notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    )
+  },
+
+  /** Đánh dấu đã đọc / chưa đọc một thông báo; đọc rồi thì giữ mốc đọc lần đầu. */
+  async setNotificationRead(id: number, read: boolean): Promise<AdminNotification> {
+    await mockLatency(150, 300)
+    const notification = find(db.notifications, id, 'NOTIFICATION_NOT_FOUND')
+    notification.readAt = read ? (notification.readAt ?? new Date().toISOString()) : null
+    return structuredClone(notification)
+  },
+
+  async markAllNotificationsRead(): Promise<void> {
+    await mockLatency(200, 400)
+    const now = new Date().toISOString()
+    db.notifications.forEach((n) => (n.readAt ??= now))
   },
 }
